@@ -125,11 +125,14 @@ export const BASELINE_DAYS = 30;
 /**
  * Average downloads a day in the BASELINE_DAYS before launch, when no real
  * user could have installed: the platform's background of testing, CI,
- * mirrors and scanners. Undefined when no day before launch was collected.
+ * mirrors and scanners. Days before the first download (before the package
+ * was published) are left out. Undefined when no day before launch has any.
  */
 export function prelaunchBaseline(rows: { date: string; count: number }[], covered: string, launch: string): number | undefined {
+  const first = rows.find((row) => row.count > 0 && row.date >= covered)?.date;
+  if (!first) return undefined;
   const from = addDays(launch, -BASELINE_DAYS);
-  const start = covered > from ? covered : from;
+  const start = first > from ? first : from;
   if (start >= launch) return undefined;
   const days = eachDay(start, addDays(launch, -1)).length;
   const sum = rows.reduce((acc, row) => (row.date >= start && row.date < launch ? acc + row.count : acc), 0);

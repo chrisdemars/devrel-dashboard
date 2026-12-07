@@ -313,6 +313,18 @@ describe('launch', () => {
     expect(prelaunchBaseline([{ date: '2026-12-09', count: 5 }], '2026-12-09', '2026-12-09')).toBeUndefined();
   });
 
+  test('the baseline starts at the first download, not before the package existed', () => {
+    const rows = [
+      { date: '2026-12-01', count: 0 },
+      { date: '2026-12-05', count: 0 },
+      { date: '2026-12-06', count: 30 },
+      { date: '2026-12-08', count: 15 },
+    ];
+    // Dec 6 to Dec 8: three days, 45 downloads.
+    expect(prelaunchBaseline(rows, '2026-12-01', '2026-12-09')).toBe(15);
+    expect(prelaunchBaseline([{ date: '2026-12-01', count: 0 }], '2026-12-01', '2026-12-09')).toBeUndefined();
+  });
+
   test('the launch date must be a real day', () => {
     expect(() => parseConfig({ org: { name: 'Acme' }, installs: { launch: '2026-12-32', platforms: [npm] } })).toThrow(/installs.launch/);
   });
