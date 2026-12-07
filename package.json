@@ -16,9 +16,11 @@
     "typecheck": "next typegen && tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
+    "collect": "node --env-file-if-exists=.env --import tsx scripts/collect.ts",
     "collect:installs": "node --env-file-if-exists=.env --import tsx scripts/collect-installs.ts"
   },
   "dependencies": {
+    "@google-analytics/data": "^5.2.2",
     "next": "^16.4.6",
     "react": "^19.3.0",
     "react-dom": "^19.3.0",

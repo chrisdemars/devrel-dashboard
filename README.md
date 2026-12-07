@@ -54,7 +54,16 @@ https://example.com/cli?utm_source=linkedin&utm_medium=social&utm_campaign=launc
 
 Set the structure in the `activations` section of your config. The dashboard shows activations per day or week (total, or split by source or medium), the change against the previous period, and totals by source, by medium and by source and medium pair.
 
-With `DATA_MODE=sample` the numbers are generated. With `DATA_MODE=local` they are read from `data/activations.json` (gitignored):
+With `DATA_MODE=sample` the numbers are generated. With `DATA_MODE=local` they are read from `data/activations.json` (gitignored), which `npm run collect` fills from Google Analytics 4: sessions that landed on the destination page with the campaign and the marker, by day, source and medium. Each run fetches the last 7 days again (365 on the first run, or `npm run collect -- --days 90`).
+
+To connect GA4:
+
+1. Make sure the GA4 tag runs on the destination page.
+2. In the Google Cloud console, enable the Google Analytics Data API, create a service account and save its JSON key in `secrets/` (gitignored).
+3. In GA4, Admin > Property access management, add the service account's email as a Viewer.
+4. In `.env`, set `GA4_PROPERTY_ID` (Admin > Property details) and `GOOGLE_APPLICATION_CREDENTIALS` (the key file's path). See `.env.example`.
+
+The file looks like this:
 
 ```json
 {
