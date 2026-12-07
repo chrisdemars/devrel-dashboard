@@ -1,5 +1,4 @@
 import type { Metadata } from 'next';
-import Link from 'next/link';
 import type { CSSProperties } from 'react';
 import '@devrel-theme/theme.css';
 import { SiteNav } from '@/components/shell/site-nav';
@@ -50,9 +49,6 @@ export default function RootLayout({ children }: LayoutProps<'/'>) {
         <footer className="border-t border-line print:hidden">
           <div className="mx-auto flex w-full max-w-shell items-center justify-between gap-4 px-4 py-4 font-mono text-[0.7rem] tracking-[0.14em] text-muted uppercase">
             <span>{APP_NAME}</span>
-            <Link href="/styleguide" className="hover:text-ink">
-              Styleguide
-            </Link>
           </div>
         </footer>
       </body>
