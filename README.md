@@ -16,20 +16,25 @@ Every headline number carries one of four labels:
 |---|---|---|
 | **Produced** | Work DevRel did | Posts, videos, streams, talks, cross-team work, requests turned down |
 | **Direct** | The audience of something DevRel made | Viewers of a DevRel video or stream, readers of a DevRel post, talk attendance |
-| **Tracked** | Actions that came through a DevRel link, QR code or code | Visits, key events, sign-ups and installs whose campaign starts with the DevRel prefix |
+| **Tracked** | Actions that came through a DevRel link, QR code or code | Visits and key events from sessions that landed on a link ending with the DevRel tag (`team=dr`) |
 | **Influenced** | Deals where sales confirmed a DevRel touchpoint | Sales-flagged deals. Influenced, never "sourced" |
 
-**How Tracked works.** Every link DevRel shares is made with `npm run utm`, which always sets `utm_campaign` (and `utm_id`) to `devrel-<activity>`, e.g. `devrel-blog-npm-end-of-life`. The `devrel-` prefix marks the visit as DevRel's; the rest names the activity, so every result maps back to one piece of work. `utm_source` and `utm_medium` stay standard (`linkedin`/`social`), so other teams' channel reports keep working. The GA4 source only asks GA4 for sessions whose campaign starts with the prefix. Reserve the prefix with your marketing team, so nobody else uses it. Change it with `attribution.campaignPrefix`.
+**How Tracked works.** Every link DevRel shares is made with `npm run utm`, which ends it with a tag, `team=dr` by default, and sets `utm_campaign` (and `utm_id`) to the activity, e.g. `blog-npm-end-of-life`. The tag marks the visit as DevRel's; the campaign names the activity, so every result maps back to one piece of work. `utm_source` and `utm_medium` stay standard (`linkedin`/`social`), so other teams' channel reports keep working. GA4 keeps the page a visit landed on with its query string, so the GA4 source asks only for sessions whose landing page carries the tag: nothing has to change on the website. Reserve the tag with your marketing team, so nobody else uses it. Change it with `attribution.tag`.
+
+The Overview's **DevRel attributed activities** chart shows these visits over time, stacked by activity, with a table of visits, engaged visits and key events (such as clicks to install) per activity.
+
+The tag survives only if the page it points to keeps the query string. Point links at pages on the site GA4 measures, and check that redirects keep the query string.
 
 A link alone does not cover everything. What else is needed:
-- **Sign-ups and installs**: GA4 sees the visit, but the sign-up often happens later, somewhere else. The product needs to store the first-touch campaign on each account; installs then count through the account. Package download counts can't say who caused them, so they are not used.
+- **Installs**: package managers can't say who installed, and download counts can't say who caused them, so they are not used. The closest tracked number is a key event on the page a DevRel link points to, such as a click on the install command or a download button: mark it as a key event in GA4 and list it in `ga4.keyEvents`.
+- **Sign-ups**: GA4 sees the visit, but a sign-up often happens later, somewhere else. Counting them needs the product to store the first-touch campaign on each account.
 - **Offline moments** (talks, booths, things said on a stream): a short link and QR code per activity that redirect to the tagged URL, and DevRel options in "How did you hear about us?". Self-reported answers are labelled as such.
 - **Follows**: no platform reports who caused a follow, so only accounts DevRel runs count, plus follows a platform credits to a single DevRel post.
 - **Deals**: only sales can confirm DevRel's part, so deals come from a sales flag and are labelled Influenced.
 
 ## Use it for your team
 Fork or clone this repo, then plug in your own details. Nothing here is tied to a specific company:
-- **Your organization's settings** go in `config/devrel.config.ts`: name, logo, theme, which sources to use, the attribution prefix, GA4 key events, launch date, page labels and tags. See [Configuration](#configuration).
+- **Your organization's settings** go in `config/devrel.config.ts`: name, logo, theme, which sources to use, the attribution tag, GA4 key events, launch date, page labels and tags. See [Configuration](#configuration).
 - **Keys and tokens** go in `.env` (copy `.env.example`). It's gitignored.
 - **Your data** lives in your own storage (local files today, your own Supabase project soon).
 
@@ -80,7 +85,7 @@ export default defineConfig({
 | `org.name`, `org.url`, `org.logo` | Your organization's name and link, used in the report, and an optional logo for the navigation | `name` is required |
 | `theme.preset`, `theme.fonts` | Theme preset, and the heading, body and monospace fonts. See [Theme](#theme) | `default`; system fonts |
 | `sources.enabled` | `'all'`, or a list of source ids to show and collect | `'all'` |
-| `attribution.campaignPrefix` | The `utm_campaign` prefix that marks a link as DevRel's. See [Attribution](#attribution) | `devrel` |
+| `attribution.tag` | The `name=value` query parameter at the end of every DevRel link. See [Attribution](#attribution) | `team=dr` |
 | `ga4.keyEvents` | GA4 key events to report | every key event |
 | `team.people` | How many people do the work; the staffing model on the Capacity page starts from it | `1` |
 | `launch.date`, `launch.label` | The launch the dashboard counts down to | none |
@@ -179,7 +184,7 @@ npm run utm -- --list      # the channels and their source and medium
 The first command prints:
 
 ```
-https://example.com/blog/post?utm_source=youtube&utm_medium=video&utm_campaign=devrel-blog-npm-end-of-life&utm_id=devrel-blog-npm-end-of-life
+https://example.com/blog/post?utm_source=youtube&utm_medium=video&utm_campaign=blog-npm-end-of-life&utm_id=blog-npm-end-of-life&team=dr
 ```
 
 Each channel has a fixed `utm_source` and `utm_medium`:
@@ -198,8 +203,9 @@ Each channel has a fixed `utm_source` and `utm_medium`:
 
 The rules:
 - **Every value is lowercase ASCII with words joined by hyphens.** The command cleans up what you type: `"CLI Launch"` becomes `cli-launch`.
-- **`utm_campaign` is required and always starts with `devrel-`.** The rest names the activity: the post, video, stream or talk (`blog-npm-end-of-life`). Use the same name on every channel for one activity, so its channels can be compared. `utm_id` repeats it, so GA4 also shows it as the campaign ID.
-- **Each conference gets its own campaign**, built from the event name and year. `--event "ExampleConf" --date 2026-06-12` gives `devrel-exampleconf-2026`. Add `--campaign` to name a different activity at the event; the event stays the source.
+- **Every link ends with `team=dr`** (the `attribution.tag` setting). Only visits that landed on a link with it are counted.
+- **`utm_campaign` is required and names the activity**: the post, video, stream or talk (`blog-npm-end-of-life`). Use the same name on every channel for one activity, so its channels can be compared. `utm_id` repeats it, so GA4 also shows it as the campaign ID.
+- **Each conference gets its own campaign**, built from the event name and year. `--event "ExampleConf" --date 2026-06-12` gives `exampleconf-2026`. Add `--campaign` to name a different activity at the event; the event stays the source.
 - **No links between your own pages.** UTM tags on internal links restart the visit in GA4 and lose where it really came from.
 - **`utm_content` and `utm_term` are optional** (`--content`, `--term`). Use content to tell two links in the same place apart, such as `description` and `pinned-comment`.
 - Other query parameters and the `#fragment` on the link are kept. Any `utm_*` parameters already on it are replaced. The order is always source, medium, campaign, id, content, term.

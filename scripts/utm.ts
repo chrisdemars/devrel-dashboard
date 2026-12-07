@@ -12,15 +12,14 @@ import { buildUtmParams, buildUtmUrl, listChannels, UtmError } from '../src/lib/
 
 const QR_DIR = 'data/qr';
 
-const prefix = config.attribution.campaignPrefix;
+const tag = config.attribution.tag;
 
 const USAGE = `Usage: npm run utm -- --url <link> --channel <channel> --campaign <name> [options]
 
   --url <link>        The link to tag (http or https)
   --channel <id>      Where the link will be shared (see --list)
   --campaign <name>   The DevRel activity the link belongs to, e.g. blog-npm-end-of-life.
-                      Becomes utm_campaign=${prefix}-<name>, which is how the dashboard
-                      knows the visit came from DevRel
+                      Becomes utm_campaign, so the dashboard can show results per activity
   --event <name>      Conference: the event, e.g. "ExampleConf 2026". Also the campaign unless --campaign is set
   --date <date>       Conference: the event's year or date, added to the event when the name has no year
   --platform <name>   Livestream: youtube, twitch, linkedin, x or facebook. Community: discord, forum, ...
@@ -31,7 +30,8 @@ const USAGE = `Usage: npm run utm -- --url <link> --channel <channel> --campaign
   --list              Show the channels and their source and medium
   --help              Show this help
 
-Every link DevRel shares must come from here: links without the prefix are not counted.
+Every link ends with ${tag}, which is how the dashboard knows the visit came from DevRel.
+Every link DevRel shares must come from here: links without ${tag} are not counted.
 
 Examples:
   npm run utm -- --url https://example.com/blog/post --channel youtube --campaign blog-npm-end-of-life
@@ -95,7 +95,7 @@ async function main() {
     url: args.url,
     channel,
     campaign: args.campaign,
-    prefix,
+    tag,
     // On a conference link the default content is "slides"; the QR code on the
     // same slide gets its own, so scans and typed links can be told apart.
     content: args.content ?? (wantsQr && isConference ? 'qr' : undefined),

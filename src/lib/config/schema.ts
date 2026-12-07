@@ -99,13 +99,13 @@ export const configSchema = z.strictObject({
   attribution: z
     .strictObject({
       /**
-       * The utm_campaign prefix that marks a link as DevRel's. Every link from
-       * `npm run utm` starts with it, and only visits, key events and sign-ups
-       * carrying it are counted. No other team should use it.
+       * The query parameter that marks a link as DevRel's, as name=value. Every
+       * link from `npm run utm` ends with it, and only visits that landed on a
+       * page with it are counted. No other team should use it.
        */
-      campaignPrefix: text
-        .regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, 'must be lowercase letters and numbers, with hyphens between words')
-        .default('devrel'),
+      tag: text
+        .regex(/^[a-z0-9_]+=[a-z0-9_-]+$/, 'must look like name=value in lowercase, e.g. team=dr')
+        .default('team=dr'),
     })
     .prefault({}),
 

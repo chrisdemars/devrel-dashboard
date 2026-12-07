@@ -1,7 +1,9 @@
 // Google Analytics 4, DevRel only: visits and key events (product page clicks,
-// demo requests, install page visits) from sessions whose campaign carries the
-// DevRel prefix, i.e. that started from a link made with `npm run utm`.
-// Site-wide traffic is never asked for, so other teams' work cannot leak in.
+// demo requests, install clicks) from sessions that landed on a page whose
+// address carries the DevRel tag ("team=dr" by default), i.e. that started
+// from a link made with `npm run utm`. GA4 keeps the landing page with its
+// query string, so nothing has to change on the website. Site-wide traffic is
+// never asked for, so other teams' work cannot leak in.
 //
 // Setup:
 //   1. Google Cloud console: enable the "Google Analytics Data API" and create
@@ -12,6 +14,7 @@
 
 import type { protos } from '@google-analytics/data';
 import config from '../config';
+import { tagPattern } from '../utm';
 import { env, listSetting, lookbackDays, type Source } from './core';
 
 type ReportRequest = protos.google.analytics.data.v1beta.IRunReportRequest;
@@ -33,7 +36,7 @@ const ga4: Source = {
     'In the Google Cloud console, enable the "Google Analytics Data API" and create a service account. Download its JSON key into ./secrets/ (gitignored).',
     "In GA4 > Admin > Property access management, add the service account's email as a Viewer.",
     'In GA4 > Admin > Property details, copy the numeric Property ID.',
-    'Share every link through "npm run utm". Only visits whose campaign starts with the DevRel prefix are counted.',
+    'Share every link through "npm run utm". Only visits that landed on a link ending with the DevRel tag (attribution.tag, team=dr by default) are counted.',
   ],
   env: [
     { name: 'GA4_PROPERTY_ID', required: true, help: 'Numeric GA4 property ID (Admin > Property details)' },
@@ -45,28 +48,28 @@ const ga4: Source = {
     const client = new BetaAnalyticsDataClient();
     const property = `properties/${env('GA4_PROPERTY_ID')}`;
     const days = lookbackDays();
-    const prefix = config.attribution.campaignPrefix;
+    const tag = config.attribution.tag;
     const keyEvents = listSetting(ga4, 'GA4_KEY_EVENTS');
     const report = (dims: string[], mets: string[], extra?: Filter) =>
-      runDevrelReport(client, { property, days, prefix, dims, mets, extra });
+      runDevrelReport(client, { property, days, tag, dims, mets, extra });
 
     const [traffic, events] = await Promise.all([
-      report(['date', 'sessionCampaignName', 'sessionSource'], ['sessions', 'engagedSessions']),
+      report(['date', 'sessionCampaignName', 'sessionSource', 'landingPage'], ['sessions', 'engagedSessions']),
       report(
-        ['date', 'sessionCampaignName', 'sessionSource', 'eventName'],
+        ['date', 'sessionCampaignName', 'sessionSource', 'landingPage', 'eventName'],
         ['keyEvents'],
         keyEvents.length ? { fieldName: 'eventName', inListFilter: { values: keyEvents } } : undefined,
       ),
     ]);
 
     const points = ga4Points(traffic, events);
-    const campaigns = new Set(traffic.map((row) => row.sessionCampaignName));
+    const activities = new Set(points.map((point) => point.dimensions.campaign));
     return {
       period: { days },
-      metrics: { points, campaigns: campaigns.size },
+      metrics: { points, activities: activities.size },
       note: points.length
-        ? `${campaigns.size} DevRel ${campaigns.size === 1 ? 'campaign' : 'campaigns'} with visits.`
-        : `No visits with a "${prefix}-" campaign yet. Share links made with "npm run utm".`,
+        ? `${activities.size} DevRel ${activities.size === 1 ? 'activity' : 'activities'} with visits.`
+        : `No visits from links ending with "${tag}" yet. Share links made with "npm run utm".`,
     };
   },
 };
@@ -74,7 +77,7 @@ const ga4: Source = {
 interface DevrelReport {
   property: string;
   days: number;
-  prefix: string;
+  tag: string;
   dims: string[];
   mets: string[];
   extra?: Filter;
@@ -82,14 +85,14 @@ interface DevrelReport {
 
 type Row = Record<string, string | number>;
 
-/** A GA4 report limited to sessions whose campaign starts with the DevRel prefix. */
+/** A GA4 report limited to sessions that landed on a page carrying the DevRel tag. */
 async function runDevrelReport(
   client: { runReport: (request: ReportRequest) => Promise<[ReportResponse, ...unknown[]]> },
-  { property, days, prefix, dims, mets, extra }: DevrelReport,
+  { property, days, tag, dims, mets, extra }: DevrelReport,
 ): Promise<Row[]> {
   const devrel: Filter = {
-    fieldName: 'sessionCampaignName',
-    stringFilter: { matchType: 'BEGINS_WITH', value: `${prefix}-`, caseSensitive: false },
+    fieldName: 'landingPagePlusQueryString',
+    stringFilter: { matchType: 'PARTIAL_REGEXP', value: tagPattern(tag), caseSensitive: false },
   };
   const request: ReportRequest = {
     property,
@@ -106,34 +109,50 @@ async function runDevrelReport(
 /** GA4's 20261120 as 2026-11-20. */
 const day = (value: string | number) => String(value).replace(/^(\d{4})(\d{2})(\d{2})$/, '$1-$2-$3');
 
+/** What GA4 reports when a visit had no utm_campaign. */
+const NO_CAMPAIGN = new Set(['', '(not set)', '(direct)', '(organic)', '(referral)', '(none)']);
+
+/**
+ * The activity a visit belongs to: its utm_campaign, or the page it landed on
+ * when the tagged link had no campaign.
+ */
+function activityOf(row: Row): string {
+  const campaign = String(row.sessionCampaignName ?? '').trim().toLowerCase();
+  if (!NO_CAMPAIGN.has(campaign)) return campaign;
+  const page = String(row.landingPage ?? '').trim();
+  return page && page !== '(not set)' ? page : 'untitled';
+}
+
 /**
  * Daily metric points from the DevRel reports: sessions and engaged sessions
- * by campaign and channel (the utm_source), and key events by campaign,
- * channel and event. Rows with nothing in them are left out.
+ * by activity (stored as `campaign`) and channel (the utm_source), and key
+ * events by activity, channel and event. Rows for the same day, activity and
+ * channel are added up; rows with nothing in them are left out.
  */
 export function ga4Points(traffic: Row[], events: Row[]) {
-  const points: { date: string; metric: string; value: number; dimensions: Record<string, string> }[] = [];
+  type Point = { date: string; metric: string; value: number; dimensions: Record<string, string> };
+  const merged = new Map<string, Point>();
+  const add = (point: Point) => {
+    if (!(point.value > 0)) return;
+    const key = JSON.stringify([point.date, point.metric, point.dimensions]);
+    const existing = merged.get(key);
+    if (existing) existing.value += point.value;
+    else merged.set(key, point);
+  };
   for (const row of traffic) {
-    const dimensions = { campaign: String(row.sessionCampaignName).toLowerCase(), channel: String(row.sessionSource) };
-    if (Number(row.sessions) > 0) points.push({ date: day(row.date), metric: 'sessions', value: Number(row.sessions), dimensions });
-    if (Number(row.engagedSessions) > 0) {
-      points.push({ date: day(row.date), metric: 'engaged_sessions', value: Number(row.engagedSessions), dimensions });
-    }
+    const dimensions = { campaign: activityOf(row), channel: String(row.sessionSource) };
+    add({ date: day(row.date), metric: 'sessions', value: Number(row.sessions), dimensions });
+    add({ date: day(row.date), metric: 'engaged_sessions', value: Number(row.engagedSessions), dimensions: { ...dimensions } });
   }
   for (const row of events) {
-    if (!(Number(row.keyEvents) > 0)) continue;
-    points.push({
+    add({
       date: day(row.date),
       metric: 'key_events',
       value: Number(row.keyEvents),
-      dimensions: {
-        campaign: String(row.sessionCampaignName).toLowerCase(),
-        channel: String(row.sessionSource),
-        event: String(row.eventName),
-      },
+      dimensions: { campaign: activityOf(row), channel: String(row.sessionSource), event: String(row.eventName) },
     });
   }
-  return points;
+  return [...merged.values()];
 }
 
 export default ga4;

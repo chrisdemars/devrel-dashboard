@@ -4,11 +4,12 @@ import {
   buildUtmUrl,
   CHANNEL_IDS,
   conferenceCampaign,
-  isDevrelCampaign,
+  hasTag,
   listChannels,
   slugify,
   UtmError,
-  withPrefix,
+  parseTag,
+  tagPattern,
 } from '../src/lib/utm';
 
 const BASE = 'https://example.com/blog/post';
@@ -64,8 +65,8 @@ describe('the channel table', () => {
     expect(params).toEqual({
       source: want.source,
       medium: want.medium,
-      campaign: 'devrel-cli-launch',
-      id: 'devrel-cli-launch',
+      campaign: 'cli-launch',
+      id: 'cli-launch',
       ...(want.content && { content: want.content }),
     });
   });
@@ -88,8 +89,8 @@ describe('buildUtmParams', () => {
     ).toEqual({
       source: 'x',
       medium: 'social',
-      campaign: 'devrel-cli-launch',
-      id: 'devrel-cli-launch',
+      campaign: 'cli-launch',
+      id: 'cli-launch',
       content: 'pinned-post',
       term: 'supply-chain',
     });
@@ -181,8 +182,8 @@ describe('conference naming', () => {
     expect(buildUtmParams({ channel: 'conference', event: 'ExampleConf', date: '2026-06-12' })).toEqual({
       source: 'exampleconf-2026',
       medium: 'conference',
-      campaign: 'devrel-exampleconf-2026',
-      id: 'devrel-exampleconf-2026',
+      campaign: 'exampleconf-2026',
+      id: 'exampleconf-2026',
       content: 'slides',
     });
   });
@@ -190,7 +191,7 @@ describe('conference naming', () => {
   test('a campaign can be set separately from the event', () => {
     expect(
       buildUtmParams({ channel: 'conference', event: 'ExampleConf 2026', campaign: 'CLI Launch', content: 'qr' }),
-    ).toEqual({ source: 'exampleconf-2026', medium: 'conference', campaign: 'devrel-cli-launch', id: 'devrel-cli-launch', content: 'qr' });
+    ).toEqual({ source: 'exampleconf-2026', medium: 'conference', campaign: 'cli-launch', id: 'cli-launch', content: 'qr' });
   });
 
   test('a conference needs an event', () => {
@@ -203,7 +204,7 @@ describe('conference naming', () => {
 describe('buildUtmUrl', () => {
   test('tags a plain link', () => {
     expect(buildUtmUrl({ url: BASE, channel: 'youtube', campaign: 'cli-launch' })).toBe(
-      `${BASE}?utm_source=youtube&utm_medium=video&utm_campaign=devrel-cli-launch&utm_id=devrel-cli-launch`,
+      `${BASE}?utm_source=youtube&utm_medium=video&utm_campaign=cli-launch&utm_id=cli-launch&team=dr`,
     );
   });
 
@@ -216,12 +217,13 @@ describe('buildUtmUrl', () => {
       'utm_id',
       'utm_content',
       'utm_term',
+      'team',
     ]);
   });
 
   test('preserves existing query parameters and the hash', () => {
     expect(buildUtmUrl({ url: `${BASE}?ref=home&q=a%20b+c#install`, channel: 'newsletter', campaign: 'cli-launch' })).toBe(
-      `${BASE}?ref=home&q=a%20b+c&utm_source=newsletter&utm_medium=email&utm_campaign=devrel-cli-launch&utm_id=devrel-cli-launch#install`,
+      `${BASE}?ref=home&q=a%20b+c&utm_source=newsletter&utm_medium=email&utm_campaign=cli-launch&utm_id=cli-launch&team=dr#install`,
     );
   });
 
@@ -231,18 +233,18 @@ describe('buildUtmUrl', () => {
       channel: 'linkedin',
       campaign: 'cli-launch',
     });
-    expect(tagged).toBe(`${BASE}?page=2&utm_source=linkedin&utm_medium=social&utm_campaign=devrel-cli-launch&utm_id=devrel-cli-launch#top`);
+    expect(tagged).toBe(`${BASE}?page=2&utm_source=linkedin&utm_medium=social&utm_campaign=cli-launch&utm_id=cli-launch&team=dr#top`);
   });
 
   test('adds a path to a bare domain', () => {
     expect(buildUtmUrl({ url: ' https://example.com ', channel: 'newsletter', campaign: 'cli-launch' })).toBe(
-      'https://example.com/?utm_source=newsletter&utm_medium=email&utm_campaign=devrel-cli-launch&utm_id=devrel-cli-launch',
+      'https://example.com/?utm_source=newsletter&utm_medium=email&utm_campaign=cli-launch&utm_id=cli-launch&team=dr',
     );
   });
 
   test('tags a conference link', () => {
     expect(buildUtmUrl({ url: 'https://example.com/cli', channel: 'conference', event: 'ExampleConf 2026', content: 'qr' })).toBe(
-      'https://example.com/cli?utm_source=exampleconf-2026&utm_medium=conference&utm_campaign=devrel-exampleconf-2026&utm_id=devrel-exampleconf-2026&utm_content=qr',
+      'https://example.com/cli?utm_source=exampleconf-2026&utm_medium=conference&utm_campaign=exampleconf-2026&utm_id=exampleconf-2026&utm_content=qr&team=dr',
     );
   });
 
@@ -262,25 +264,31 @@ describe('buildUtmUrl', () => {
   });
 });
 
-describe('the DevRel prefix', () => {
-  test('every campaign starts with it, added only once', () => {
-    expect(buildUtmParams({ channel: 'x', campaign: 'blog-npm' }).campaign).toBe('devrel-blog-npm');
-    expect(buildUtmParams({ channel: 'x', campaign: 'DevRel blog npm' }).campaign).toBe('devrel-blog-npm');
-    expect(withPrefix('devrel')).toBe('devrel');
+describe('the DevRel tag', () => {
+  test('every link ends with it, and an old one is replaced', () => {
+    expect(buildUtmUrl({ url: `${BASE}?team=old&page=2`, channel: 'x', campaign: 'blog-npm' })).toBe(
+      `${BASE}?page=2&utm_source=x&utm_medium=social&utm_campaign=blog-npm&utm_id=blog-npm&team=dr`,
+    );
   });
 
-  test('a fork can use its own prefix', () => {
-    expect(buildUtmParams({ channel: 'x', campaign: 'blog-npm', prefix: 'dx' })).toMatchObject({ campaign: 'dx-blog-npm', id: 'dx-blog-npm' });
-    expect(() => buildUtmParams({ channel: 'x', campaign: 'a', prefix: '!!' })).toThrow(/attribution prefix/);
+  test('a fork can use its own tag', () => {
+    expect(buildUtmUrl({ url: BASE, channel: 'x', campaign: 'a', tag: 'src=dx' })).toMatch(/&src=dx$/);
+    expect(() => buildUtmUrl({ url: BASE, channel: 'x', campaign: 'a', tag: 'team' })).toThrow(/name=value/);
+    expect(parseTag(' Team=DR ')).toEqual({ name: 'team', value: 'dr' });
   });
 
-  test('isDevrelCampaign tells DevRel campaigns from everyone else', () => {
-    expect(isDevrelCampaign('devrel-blog-npm')).toBe(true);
-    expect(isDevrelCampaign('DevRel-Blog-NPM')).toBe(true);
-    expect(isDevrelCampaign('devrelations-summer')).toBe(false);
-    expect(isDevrelCampaign('spring-sale')).toBe(false);
-    expect(isDevrelCampaign('devrel')).toBe(false);
-    expect(isDevrelCampaign(undefined)).toBe(false);
-    expect(isDevrelCampaign('dx-blog', 'dx')).toBe(true);
+  test('hasTag finds the tag in a full URL or a landing page, and nothing else', () => {
+    expect(hasTag('/cli?utm_source=x&team=dr')).toBe(true);
+    expect(hasTag('https://example.com/?team=dr#install')).toBe(true);
+    expect(hasTag('/cli?TEAM=DR&utm_source=x')).toBe(true);
+    expect(hasTag('/cli?team=drx')).toBe(false);
+    expect(hasTag('/cli?myteam=dr')).toBe(false);
+    expect(hasTag('/team=dr')).toBe(false);
+    expect(hasTag(undefined)).toBe(false);
+    expect(hasTag('/cli?src=dx', 'src=dx')).toBe(true);
+  });
+
+  test('tagPattern is the expression sent to GA4', () => {
+    expect(tagPattern()).toBe('[?&]team=dr(&|#|$)');
   });
 });

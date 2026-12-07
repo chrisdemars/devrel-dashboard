@@ -1,5 +1,7 @@
 import Link from 'next/link';
 import { Suspense } from 'react';
+import { ChartCard, ChartEmpty } from '@/components/charts/chart-card';
+import { TimeChart } from '@/components/charts/time-chart';
 import { FilterBar, FilterBarFallback } from '@/components/filters/filter-bar';
 import { Card, Eyebrow, Headline, KpiTile, StatusPill } from '@/components/ui';
 import config from '@/lib/config';
@@ -7,6 +9,7 @@ import { getOverview, type Overview } from '@/lib/dashboards/overview';
 import { getDataStore } from '@/lib/data';
 import { getFilters } from '@/lib/filters/server';
 import { formatDay, formatNumber } from '@/lib/format';
+import { labelFor } from '@/lib/dashboards/shared';
 
 export default function Home({ searchParams }: PageProps<'/'>) {
   return (
@@ -25,7 +28,7 @@ export default function Home({ searchParams }: PageProps<'/'>) {
 
 async function Dashboard({ searchParams }: Pick<PageProps<'/'>, 'searchParams'>) {
   const { filters, context } = await getFilters(searchParams);
-  const overview = await getOverview(getDataStore(), filters, context, config.launch);
+  const overview = await getOverview(getDataStore(), filters, context, config.launch, config.attribution.tag);
 
   return (
     <>
@@ -46,7 +49,75 @@ async function Dashboard({ searchParams }: Pick<PageProps<'/'>, 'searchParams'>)
         {overview.launch && <LaunchCountdown launch={overview.launch} />}
       </section>
 
+      <AttributedActivitiesChart activities={overview.activities} />
+
       <SourceSummary sources={overview.sources} />
+    </>
+  );
+}
+
+function AttributedActivitiesChart({ activities }: { activities: Overview['activities'] }) {
+  const { series, rows, bucket, results, caption, empty } = activities;
+  return (
+    <>
+      <ChartCard
+        title={`DevRel attributed activities: visits per ${bucket}`}
+        caption={caption}
+        legend={series}
+        table={{
+          columns: ['Period', ...series.map((s) => s.label), 'Total'],
+          rows: rows.map((row) => {
+            const values = series.map((s) => row.values[s.key] ?? 0);
+            return [row.period, ...values.map(formatNumber), formatNumber(values.reduce((a, b) => a + b, 0))];
+          }),
+        }}
+      >
+        {series.length > 0 ? (
+          <TimeChart kind="columns" series={series} rows={rows} label="Visits from DevRel links over time, stacked by activity" />
+        ) : (
+          <ChartEmpty>{empty}</ChartEmpty>
+        )}
+      </ChartCard>
+
+      {results.length > 0 && (
+        <Card as="section" aria-labelledby="activity-results-heading" className="flex flex-col gap-4">
+          <div className="flex flex-col gap-1">
+            <h2 id="activity-results-heading" className="text-lg font-semibold">
+              Results by activity
+            </h2>
+            <p className="text-sm text-muted">
+              Every activity whose DevRel links brought visits in this period. Key events are the actions you track in
+              Google Analytics, such as clicks to install.
+            </p>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full border-collapse text-left text-sm tabular-nums">
+              <thead>
+                <tr>
+                  {['Activity', 'Visits', 'Engaged visits', 'Key events', 'Top channel'].map((column, i) => (
+                    <th key={column} scope="col" className={`border-b border-line py-1.5 pr-4 font-medium ${i > 0 && i < 4 ? 'text-right' : ''}`}>
+                      {column}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {results.map((result) => (
+                  <tr key={result.activity}>
+                    <th scope="row" className="border-b border-line py-1.5 pr-4 font-normal">
+                      {result.activity}
+                    </th>
+                    <td className="border-b border-line py-1.5 pr-4 text-right">{formatNumber(result.visits)}</td>
+                    <td className="border-b border-line py-1.5 pr-4 text-right text-muted">{formatNumber(result.engaged)}</td>
+                    <td className="border-b border-line py-1.5 pr-4 text-right">{formatNumber(result.keyEvents)}</td>
+                    <td className="border-b border-line py-1.5 pr-4 text-muted">{result.topChannel ? labelFor(result.topChannel) : '–'}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </Card>
+      )}
     </>
   );
 }

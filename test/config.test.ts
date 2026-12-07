@@ -28,7 +28,7 @@ describe('parseConfig', () => {
     expect(config).toMatchObject({
       theme: { preset: 'default', fonts: { stylesheets: [] } },
       sources: { enabled: 'all' },
-      attribution: { campaignPrefix: 'devrel' },
+      attribution: { tag: 'team=dr' },
       ga4: { keyEvents: [] },
       team: { people: 1 },
       pages: PAGE_LABELS,
@@ -58,14 +58,14 @@ describe('parseConfig', () => {
       problems({
         org: { name: 'Acme', url: 'example.com' },
         launch: { date: '12/15/2026', label: 'Launch' },
-        attribution: { campaignPrefix: 'Dev Rel' },
+        attribution: { tag: 'team' },
         sources: { enabled: 'some' },
         tags: { suggested: ['npm', 'npm'] },
       }),
     ).toEqual([
       'org.url: must be a full URL, e.g. https://example.com',
       "sources.enabled: must be 'all' or a list of source ids",
-      'attribution.campaignPrefix: must be lowercase letters and numbers, with hyphens between words',
+      'attribution.tag: must look like name=value in lowercase, e.g. team=dr',
       'launch.date: must be a date like 2026-12-31',
       'tags.suggested: must not contain duplicates',
     ]);

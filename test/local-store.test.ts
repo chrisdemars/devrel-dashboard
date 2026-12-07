@@ -76,17 +76,21 @@ describe('snapshotsToData', () => {
 });
 
 describe('ga4Points', () => {
-  it('turns DevRel campaign rows into daily points, leaving out empty rows', () => {
+  it('turns tagged visits into daily points by activity, adding up landing pages and leaving out empty rows', () => {
     const points = ga4Points(
       [
-        { date: '20261120', sessionCampaignName: 'DevRel-Blog-A', sessionSource: 'linkedin', sessions: 12, engagedSessions: 7 },
-        { date: '20261121', sessionCampaignName: 'devrel-blog-a', sessionSource: 'x', sessions: 0, engagedSessions: 0 },
+        { date: '20261120', sessionCampaignName: 'DevRel-Blog-A', sessionSource: 'linkedin', landingPage: '/blog/a', sessions: 12, engagedSessions: 7 },
+        { date: '20261120', sessionCampaignName: 'devrel-blog-a', sessionSource: 'linkedin', landingPage: '/cli', sessions: 3, engagedSessions: 1 },
+        { date: '20261121', sessionCampaignName: 'devrel-blog-a', sessionSource: 'x', landingPage: '/blog/a', sessions: 0, engagedSessions: 0 },
+        { date: '20261121', sessionCampaignName: '(not set)', sessionSource: 'x', landingPage: '/cli', sessions: 4, engagedSessions: 2 },
       ],
-      [{ date: '20261120', sessionCampaignName: 'devrel-blog-a', sessionSource: 'linkedin', eventName: 'demo_request', keyEvents: 2 }],
+      [{ date: '20261120', sessionCampaignName: 'devrel-blog-a', sessionSource: 'linkedin', landingPage: '/blog/a', eventName: 'demo_request', keyEvents: 2 }],
     );
     expect(points).toEqual([
-      { date: '2026-11-20', metric: 'sessions', value: 12, dimensions: { campaign: 'devrel-blog-a', channel: 'linkedin' } },
-      { date: '2026-11-20', metric: 'engaged_sessions', value: 7, dimensions: { campaign: 'devrel-blog-a', channel: 'linkedin' } },
+      { date: '2026-11-20', metric: 'sessions', value: 15, dimensions: { campaign: 'devrel-blog-a', channel: 'linkedin' } },
+      { date: '2026-11-20', metric: 'engaged_sessions', value: 8, dimensions: { campaign: 'devrel-blog-a', channel: 'linkedin' } },
+      { date: '2026-11-21', metric: 'sessions', value: 4, dimensions: { campaign: '/cli', channel: 'x' } },
+      { date: '2026-11-21', metric: 'engaged_sessions', value: 2, dimensions: { campaign: '/cli', channel: 'x' } },
       {
         date: '2026-11-20',
         metric: 'key_events',
