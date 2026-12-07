@@ -29,7 +29,7 @@ const CHANNELS: Channel[] = [
 const DAYS = 365;
 
 /** A number from 0 to 1 that depends only on the text (FNV-1a, then mixed). */
-function unit(text: string): number {
+export function unit(text: string): number {
   let hash = 0x811c9dc5;
   for (let i = 0; i < text.length; i++) {
     hash ^= text.charCodeAt(i);

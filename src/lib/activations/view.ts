@@ -67,7 +67,7 @@ export interface DayRange {
 }
 
 /** The days a range covers, ending `lastDay`. "All time" starts on the first day with data. */
-export function resolveRange(range: RangeOption, lastDay: string, rows: ActivationRow[]): DayRange {
+export function resolveRange(range: RangeOption, lastDay: string, rows: { date: string }[]): DayRange {
   if (range === 'all') {
     const first = rows.reduce((min, row) => (row.date < min ? row.date : min), lastDay);
     return { from: first, to: lastDay };

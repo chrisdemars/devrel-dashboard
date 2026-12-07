@@ -1,6 +1,7 @@
 import { APP_NAME } from '@/lib/app';
 import config from '@/lib/config';
 import { dataMode } from '@/lib/data/mode';
+import { NavLinks } from './nav-links';
 import { ThemeToggle } from './theme-toggle';
 
 function Brand() {
@@ -33,7 +34,17 @@ export function SiteNav() {
             </span>
           )}
         </div>
-        <ThemeToggle />
+        <div className="flex items-center gap-3">
+          {config.installs && (
+            <NavLinks
+              links={[
+                { href: '/', label: 'Activations' },
+                { href: '/installs', label: 'Installs' },
+              ]}
+            />
+          )}
+          <ThemeToggle />
+        </div>
       </div>
     </header>
   );

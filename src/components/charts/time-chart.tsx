@@ -40,6 +40,8 @@ function Tip({ active, payload, series }: TipProps) {
   const row = payload?.[0]?.payload;
   if (!active || !row) return null;
   const sum = series.reduce((acc, { key }) => acc + (row.values[key] ?? 0), 0);
+  // A series with no entry has no numbers for this period: shown as "—", never as 0.
+  const shown = (key: string) => (key in row.values ? formatNumber(row.values[key]) : '—');
 
   return (
     <div className="rounded-md border border-line bg-raised px-3 py-2 text-sm shadow-lg">
@@ -48,7 +50,7 @@ function Tip({ active, payload, series }: TipProps) {
         {[...series].reverse().map(({ key, label, colorIndex }) => (
           <li key={key} className="flex items-center gap-2">
             <span aria-hidden="true" className="size-2.5 rounded-xs" style={{ background: seriesColor(colorIndex) }} />
-            <span className="font-semibold tabular-nums">{formatNumber(row.values[key] ?? 0)}</span>
+            <span className="font-semibold tabular-nums">{shown(key)}</span>
             <span className="text-muted">{label}</span>
           </li>
         ))}

@@ -10,6 +10,32 @@ const list = z
   .default([])
   .refine((items) => new Set(items).size === items.length, 'must not contain duplicates');
 
+/** Docker Hub images and GitHub repos are written owner/name. */
+const ownerName = z.string().trim().regex(/^[\w.-]+\/[\w.-]+$/, 'must be written owner/name, e.g. acme/cli');
+
+const packages = <T extends z.ZodType<string>>(item: T) =>
+  z
+    .array(item)
+    .min(1, 'must name at least one')
+    .refine((items) => new Set(items).size === items.length, 'must not contain duplicates');
+
+/**
+ * Where a platform's numbers come from. Several names are added together,
+ * e.g. a package and its older alias.
+ */
+const installSource = z.discriminatedUnion('type', [
+  /** npm packages, from the npm downloads API. Daily downloads. */
+  z.strictObject({ type: z.literal('npm'), packages: packages(text) }),
+  /** PyPI projects (pip, pipx, uv), from pypistats.org, without mirrors. Daily downloads. */
+  z.strictObject({ type: z.literal('pypi'), packages: packages(text) }),
+  /** Docker Hub images (namespace/name). Hub gives a running pull total, so daily pulls come from daily snapshots. */
+  z.strictObject({ type: z.literal('docker-hub'), packages: packages(ownerName) }),
+  /** GitHub repos (owner/name): release asset downloads, a running total like Docker Hub. */
+  z.strictObject({ type: z.literal('github-releases'), packages: packages(ownerName) }),
+  /** A platform with no public statistics, e.g. a self-hosted apt repo or install script. Shown as "no public data". */
+  z.strictObject({ type: z.literal('none'), reason: text.optional() }),
+]);
+
 export const configSchema = z.strictObject({
   org: z.strictObject({
     /** Your organization's name. */
@@ -62,6 +88,34 @@ export const configSchema = z.strictObject({
       campaign: text,
       /** An extra query parameter that marks a link as DevRel's, e.g. team=dr. */
       marker: z.strictObject({ key: text, value: text }),
+    })
+    .optional(),
+
+  /**
+   * CLI installs by platform: how often the CLI is installed through each
+   * install method in your setup guide, from each platform's public
+   * statistics. These are all installs, not ones attributed to DevRel.
+   * Leave out to hide the installs page.
+   */
+  installs: z
+    .strictObject({
+      /** The setup guide the install methods come from, linked from the page. */
+      guide: z.url('must be a full URL, e.g. https://example.com/docs/install').optional(),
+      /** One entry per install method in the guide, in the order it lists them. */
+      platforms: z
+        .array(
+          z.strictObject({
+            /** A short, stable ID: lowercase letters, digits and dashes. Collected data is stored under it. */
+            id: z.string().regex(/^[a-z0-9][a-z0-9-]*$/, 'must be lowercase letters, digits and dashes, e.g. npm or docker-hub'),
+            /** The name shown on the charts, e.g. "npm". */
+            label: text,
+            /** The install command from the guide, shown beside the numbers. */
+            command: text.optional(),
+            source: installSource,
+          }),
+        )
+        .min(1, 'must list at least one platform')
+        .refine((platforms) => new Set(platforms.map((p) => p.id)).size === platforms.length, 'must not repeat a platform id'),
     })
     .optional(),
 });

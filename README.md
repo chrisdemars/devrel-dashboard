@@ -28,6 +28,7 @@ cp .env.example .env
 | `npm run build` / `npm start` | Production build and server |
 | `npm test` | Unit tests (Vitest) |
 | `npm run lint` / `npm run typecheck` | ESLint and TypeScript checks |
+| `npm run collect:installs` | Collect CLI installs by platform into `data/installs.json`. See [Installs](#installs) |
 
 ## Configuration
 `config/devrel.config.ts` holds your organization's settings. Only `org.name` is required.
@@ -40,6 +41,7 @@ cp .env.example .env
 | `theme.preset` | The color preset. See [Theme](#theme) | `default` |
 | `theme.fonts` | Heading, body and mono font families, and the stylesheets that load them | system fonts |
 | `activations` | The DevRel link structure: `destination`, `campaign` and `marker`. See [Activations](#activations) | none (chart hidden) |
+| `installs` | The setup guide's install methods and where each one's numbers come from. See [Installs](#installs) | none (page hidden) |
 
 Keys and tokens never go in the config; they belong in `.env`, which is gitignored. `DATA_MODE=sample` (the default) shows a "Sample data" badge in the header.
 
@@ -69,6 +71,25 @@ The file looks like this:
   "rows": [{ "date": "2026-12-07", "source": "linkedin", "medium": "social", "count": 12 }]
 }
 ```
+
+## Installs
+The `/installs` page charts **CLI installs by platform**: how often the CLI is installed through each method in your setup guide, from each platform's public statistics. These are all installs, **not attributed to DevRel**, and every chart says so.
+
+List each install method in the `installs` section of your config, with the `source` its numbers come from:
+
+| `source.type` | Numbers | `packages` |
+|---|---|---|
+| `npm` | Daily downloads from the npm downloads API | npm package names |
+| `pypi` | Daily downloads without mirrors from pypistats.org (pip, pipx, uv) | PyPI project names |
+| `docker-hub` | Docker Hub's running pull count, compared day to day | Images, `namespace/name` |
+| `github-releases` | Release asset downloads, compared day to day | Repos, `owner/name` |
+| `none` | No public statistics (a custom Homebrew tap, a self-hosted apt or yum repo, an install script). Shown as "No data available", never as 0 | none; add a `reason` |
+
+Several names on one platform are added together, e.g. a package and its older alias. No keys are needed; `GITHUB_TOKEN` in `.env` is optional and only raises GitHub's rate limit.
+
+`npm run collect:installs` fetches every platform into `data/installs.json` (gitignored). Run it once a day, by hand or with cron: Docker Hub and GitHub only give running totals, so their daily numbers start after the second daily snapshot, and pypistats keeps only about 180 days, so older days are kept from earlier runs. With `DATA_MODE=sample` the numbers are generated.
+
+Downloads and pulls are counted as each platform counts them: they include CI runs and reinstalls, so they are not unique users.
 
 ## Theme
 The dashboard is dark by default, with a light theme behind the toggle in the header. Printing always uses the light theme.
