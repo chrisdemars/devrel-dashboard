@@ -46,7 +46,7 @@ export async function Activations({ config, searchParams }: ActivationsProps) {
         <Card>
           <ChartEmpty>
             {result.status === 'empty'
-              ? `No activations collected yet. They appear here once ${ACTIVATIONS_FILE} has data.`
+              ? `No activations collected yet. Run "npm run collect" to fetch them from GA4 into ${ACTIVATIONS_FILE}.`
               : `The "${result.mode}" data mode has no activations yet. Use DATA_MODE=local or DATA_MODE=sample.`}
           </ChartEmpty>
         </Card>
