@@ -66,7 +66,7 @@ function Showcase() {
       <Section title="KPI tiles">
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           <KpiTile
-            label="Product installs"
+            label="Visits from DevRel links"
             value={12_940}
             delta={0.22}
             deltaLabel="vs last quarter"

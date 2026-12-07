@@ -14,7 +14,7 @@ const options: SampleOptions = {
   suggestedTags: ['launch', 'npm'],
   keyEvents: ['demo_request', 'install_click'],
   sources: [
-    { id: 'npm', name: 'npm downloads', category: 'cli' },
+    { id: 'ga4', name: 'GA4', category: 'web' },
     { id: 'crm', name: 'CRM', category: 'business' },
   ],
 };
@@ -81,7 +81,10 @@ describe('generateSampleData', () => {
   test('follows the launch date it is given', () => {
     const moved = generateSampleData({ ...options, launchDate: '2027-06-01' });
     expect(moved.range).toEqual({ from: '2027-02-01', to: '2027-09-01' });
-    expect(moved.metricPoints.filter((p) => p.metric === 'installs').every((p) => p.date >= '2027-06-01')).toBe(true);
+    const keyEvents = (from: string, to: string) =>
+      moved.metricPoints.filter((p) => p.metric === 'key_events' && p.date >= from && p.date <= to).reduce((sum, p) => sum + p.value, 0);
+    // Key events (clicks to install) jump in the week after the launch.
+    expect(keyEvents('2027-06-01', '2027-06-07')).toBeGreaterThan(keyEvents('2027-05-25', '2027-05-31') * 2);
   });
 
   test('every activity type is covered, and only the types asked for', () => {
@@ -120,10 +123,11 @@ describe('generateSampleData', () => {
     }
   });
 
-  test('product metrics start on launch day; site metrics cover the whole window', () => {
+  test('every metric covers the whole window, and visits name their activity', () => {
     const first = (metric: string) => data.metricPoints.filter((p) => p.metric === metric).map((p) => p.date).sort()[0];
-    for (const metric of ['installs', 'signups', 'activations']) expect(first(metric)).toBe('2026-12-15');
     expect(first('sessions')).toBe('2026-08-15');
+    expect(first('key_events')).toBe('2026-08-15');
+    expect(data.metricPoints.filter((p) => p.metric === 'sessions').every((p) => p.dimensions?.campaign)).toBe(true);
     expect(new Set(data.metricPoints.map((p) => p.metric))).toEqual(new Set(METRICS));
   });
 
@@ -149,7 +153,7 @@ describe('generateSampleData', () => {
   test('sources not connected in the sample are marked, and the rest have a collection time', () => {
     const status = (id: string) => data.sourceStatuses.find((s) => s.id === id);
     expect(status('crm')).toMatchObject({ status: 'placeholder' });
-    expect(status('npm')).toMatchObject({ status: 'ok', lastCollectedAt: '2027-03-15T06:00:00.000Z' });
+    expect(status('ga4')).toMatchObject({ status: 'ok', lastCollectedAt: '2027-03-15T06:00:00.000Z' });
   });
 
   test('targets and report notes exist for every quarter in the window', () => {
@@ -158,8 +162,6 @@ describe('generateSampleData', () => {
       const sections = new Set(data.reportNotes.filter((n) => n.period === quarter).map((n) => n.section));
       expect(sections).toEqual(new Set(['so_what', 'working', 'not_working', 'ask']));
     }
-    // There is nothing to install before the launch quarter.
-    expect(data.targets.some((t) => t.metric === 'installs' && t.period === '2026-Q3')).toBe(false);
   });
 });
 
@@ -186,9 +188,9 @@ describe('the sample store', () => {
   });
 
   test('metric points filter by metric and date', async () => {
-    const points = await store.getMetricPoints({ metrics: ['installs'], from: '2027-01-01', to: '2027-01-07' });
-    expect(points).toHaveLength(7 * 4); // seven days, four install channels
-    expect(points.every((p) => p.metric === 'installs')).toBe(true);
+    const points = await store.getMetricPoints({ metrics: ['sessions'], from: '2027-01-01', to: '2027-01-07' });
+    expect(points).toHaveLength(7 * 4); // seven days, four channels
+    expect(points.every((p) => p.metric === 'sessions')).toBe(true);
     expect(await store.getMetricPoints()).toHaveLength(data.metricPoints.length);
   });
 

@@ -18,7 +18,7 @@ export const STATUS = {
 
 export type SourceStatus = (typeof STATUS)[keyof typeof STATUS];
 
-export type SourceCategory = 'cli' | 'web' | 'social' | 'business' | 'events' | 'content' | 'capacity';
+export type SourceCategory = 'web' | 'social' | 'business' | 'events' | 'content' | 'capacity';
 
 export interface EnvVar {
   name: string;

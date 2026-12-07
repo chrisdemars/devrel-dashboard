@@ -89,22 +89,18 @@ export interface DealTotals {
   byTouchpoint: { touchpoint: string; count: number; amountUsd: number }[];
 }
 
-/** One value of a metric on one day, e.g. installs from npm on 2026-12-20. */
+/** One value of a metric on one day, e.g. visits from LinkedIn on 2026-12-20. */
 export interface MetricPoint {
   date: string;
   metric: MetricName;
   value: number;
-  /** The id of the source it came from, e.g. 'npm' or 'ga4'. */
+  /** The id of the source it came from, e.g. 'ga4'. */
   source: string;
-  /** What splits the metric, e.g. { channel: 'npm' } or { event: 'demo_request' }. */
+  /** What splits the metric, e.g. { channel: 'linkedin' } or { event: 'install_click' }. */
   dimensions?: Record<string, string>;
 }
 
 export const METRICS = [
-  'installs', // per day, by channel
-  'signups', // per day, by heard_from
-  'activations', // per day: first real use after install
-  'active_users', // weekly active users, dated at the week's start
   'sessions', // per day, by channel
   'engaged_sessions', // per day, by channel
   'key_events', // per day, by event

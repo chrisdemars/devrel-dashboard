@@ -1,7 +1,7 @@
 // Totals and time series from metric points.
 //
 // Metrics come in two kinds. A "flow" is counted per day and adds up over a
-// period (installs, sessions). A "level" is a reading of how big something is
+// period (sessions, key events). A "level" is a reading of how big something is
 // (followers, weekly active users); its value for a period is the latest
 // reading, never a sum.
 
@@ -11,13 +11,9 @@ import type { DateRange, MetricName, MetricPoint } from '../data/types';
 export type MetricKind = 'flow' | 'level';
 
 export const METRIC_KINDS: Record<MetricName, MetricKind> = {
-  installs: 'flow',
-  signups: 'flow',
-  activations: 'flow',
   sessions: 'flow',
   engaged_sessions: 'flow',
   key_events: 'flow',
-  active_users: 'level',
   followers: 'level',
 };
 
@@ -49,7 +45,7 @@ function select(points: MetricPoint[], metric: MetricName, range?: Partial<DateR
 }
 
 /**
- * The value of a metric over a range: the sum for a flow (installs), the
+ * The value of a metric over a range: the sum for a flow (sessions), the
  * latest reading for a level (followers). Zero when there is no data.
  */
 export function metricTotal(points: MetricPoint[], metric: MetricName, range?: Partial<DateRange>): number {
@@ -64,7 +60,7 @@ export interface BreakdownRow {
 }
 
 /**
- * A metric split by one dimension, largest first, e.g. installs by 'channel'.
+ * A metric split by one dimension, largest first, e.g. sessions by 'channel'.
  * Points without that dimension are grouped under "unknown".
  */
 export function metricBreakdown(
@@ -128,8 +124,8 @@ export function sparklineValues(
  * buckets, lined up with the end of the range like `metricBuckets`.
  */
 export function sumBuckets(items: { date: string; value: number }[], range: DateRange, days = 7): Bucket[] {
-  const points = items.map(({ date, value }) => ({ date, value, metric: 'installs' as const, source: '' }));
-  return metricBuckets(points, 'installs', range, days);
+  const points = items.map(({ date, value }) => ({ date, value, metric: 'sessions' as const, source: '' }));
+  return metricBuckets(points, 'sessions', range, days);
 }
 
 /** A bucket size that draws a range as about 12 points: a day for two weeks, a week for a quarter. */
@@ -137,7 +133,7 @@ export function trendBucketDays(range: DateRange, points = 12): number {
   return Math.max(Math.ceil(rangeDays(range) / points), 1);
 }
 
-/** Running total: [1, 2, 3] → [1, 3, 6]. For "total installs so far" lines. */
+/** Running total: [1, 2, 3] → [1, 3, 6]. For "total visits so far" lines. */
 export function cumulative(values: number[]): number[] {
   let total = 0;
   return values.map((value) => (total += Number.isFinite(value) ? value : 0));

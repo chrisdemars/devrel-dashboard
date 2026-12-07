@@ -41,7 +41,7 @@ export interface Delta {
 
 /**
  * Describes a change given as a fraction (0.22 = up 22%).
- * `goodWhen` says which direction is good: 'up' for installs, 'down' for cost per lead.
+ * `goodWhen` says which direction is good: 'up' for visits, 'down' for cost per lead.
  */
 export function describeDelta(change: number, goodWhen: 'up' | 'down' = 'up'): Delta {
   const rounded = Math.round(change * 100);

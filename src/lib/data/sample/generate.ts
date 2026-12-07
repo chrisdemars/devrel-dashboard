@@ -140,14 +140,6 @@ const DECLINED: Omit<DeclinedRequest, 'id' | 'date'>[] = [
 ];
 
 const SESSION_CHANNELS = { organic_search: 220, organic_social: 90, referral: 45, direct: 70 };
-// Install channel -> the source it is collected from, and installs per day once things settle.
-const INSTALL_CHANNELS = [
-  { channel: 'npm', source: 'npm', base: 60 },
-  { channel: 'homebrew', source: 'homebrew', base: 22 },
-  { channel: 'github', source: 'github', base: 14 },
-  { channel: 'docker', source: 'docker-hub', base: 9 },
-];
-const HEARD_FROM = { conference: 0.22, blog: 0.2, video: 0.14, livestream: 0.08, social: 0.12, search: 0.16, other: 0.08 };
 const FOLLOWERS = { youtube: 4200, x: 9800, linkedin: 6100, twitch: 850 };
 const STREAM_PLATFORMS = { youtube: 1, twitch: 0.55, linkedin: 0.4, x: 0.3 };
 // Sources shown as not connected, so the "access needed" cards have something to show.
@@ -319,7 +311,6 @@ export function generateSampleData(options: SampleOptions): SampleData {
     return published.at(-1 - (k % Math.max(1, Math.min(3, published.length))))?.campaign ?? 'launch-teaser';
   };
 
-  const activations: number[] = [];
   for (const day of days) {
     let sessions = 0;
     for (const [k, [channel, base]] of Object.entries(SESSION_CHANNELS).entries()) {
@@ -330,31 +321,9 @@ export function generateSampleData(options: SampleOptions): SampleData {
       point(day, 'engaged_sessions', value * random.float(0.55, 0.68), 'ga4', { channel, campaign: campaignOn(day, k) });
     }
     keyEvents.forEach((event, i) => {
-      point(day, 'key_events', sessions * (0.022 / (i + 1)) * (launched(day) ? 2 : 1) * noise(random, 0.3), 'ga4', { event, campaign: campaignOn(day) });
+      point(day, 'key_events', sessions * (0.022 / (i + 1)) * (launched(day) ? 2 * (1 + 2 * Math.exp(-sinceLaunch(day) / 6)) : 1) * talkBump(day) * noise(random, 0.3), 'ga4', { event, campaign: campaignOn(day) });
     });
 
-    if (launched(day)) {
-      const d = sinceLaunch(day);
-      // A launch-day spike that settles within a couple of weeks, then steady growth.
-      const curve = (1 + 3 * Math.exp(-d / 6)) * (1 + 0.012 * d) * talkBump(day) * weekdayFactor(day);
-      let installs = 0;
-      for (const { channel, source, base } of INSTALL_CHANNELS) {
-        const value = Math.round(base * curve * noise(random));
-        installs += value;
-        point(day, 'installs', value, source, { channel });
-      }
-      for (const [heardFrom, share] of Object.entries(HEARD_FROM)) {
-        point(day, 'signups', installs * 0.28 * share * noise(random, 0.25), 'product-signups', { heard_from: heardFrom });
-      }
-      // Activation improves as the quickstart and tutorials land.
-      const activated = Math.round(installs * Math.min(0.36 + 0.001 * d, 0.48) * noise(random, 0.08));
-      activations.push(activated);
-      point(day, 'activations', activated, 'product-telemetry');
-      if (weekday(day) === 1) {
-        const lastTwoWeeks = activations.slice(-14).reduce((a, b) => a + b, 0);
-        point(day, 'active_users', lastTwoWeeks * 0.6, 'product-telemetry');
-      }
-    }
   }
 
   const followers = { ...FOLLOWERS };
@@ -392,8 +361,6 @@ export function generateSampleData(options: SampleOptions): SampleData {
     return [
       ...goal('sessions', total('sessions', period), 1.1),
       ...goal('key_events', total('key_events', period), 1.2),
-      ...goal('installs', total('installs', period), 1.15),
-      ...goal('signups', total('signups', period), 1.25),
       { metric: 'influenced_pipeline_usd' as const, period, value: 150_000 },
     ];
   });
@@ -405,7 +372,7 @@ export function generateSampleData(options: SampleOptions): SampleData {
       { section: 'so_what', metric: 'key_events', text: 'Visitors from DevRel content click through to product pages more than average. Each post now ends with one clear next step.' },
       ...(afterLaunch
         ? [
-            { section: 'so_what' as const, metric: 'installs' as const, text: `Installs jump after every talk since the ${launchLabel}. Two more talks are booked for next quarter.` },
+            { section: 'so_what' as const, metric: 'sessions' as const, text: `Visits from DevRel links jump after every talk since the ${launchLabel}. Two more talks are booked for next quarter.` },
             { section: 'so_what' as const, metric: 'influenced_pipeline_usd' as const, text: 'Most influenced deals started with a conference conversation. Leads are now logged the same day.' },
           ]
         : []),

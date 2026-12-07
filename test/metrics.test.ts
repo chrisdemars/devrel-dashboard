@@ -24,11 +24,11 @@ function point(date: string, metric: MetricName, value: number, dimensions?: Rec
 }
 
 const installs = [
-  point('2027-01-01', 'installs', 10, { channel: 'npm' }),
-  point('2027-01-01', 'installs', 4, { channel: 'docker' }),
-  point('2027-01-02', 'installs', 20, { channel: 'npm' }),
-  point('2027-01-08', 'installs', 30, { channel: 'npm' }),
-  point('2027-01-08', 'installs', 6),
+  point('2027-01-01', 'sessions', 10, { channel: 'npm' }),
+  point('2027-01-01', 'sessions', 4, { channel: 'docker' }),
+  point('2027-01-02', 'sessions', 20, { channel: 'npm' }),
+  point('2027-01-08', 'sessions', 30, { channel: 'npm' }),
+  point('2027-01-08', 'sessions', 6),
 ];
 
 const followers = [
@@ -52,9 +52,9 @@ describe('rangeDays', () => {
 
 describe('metricTotal', () => {
   it('adds a flow up over the range', () => {
-    expect(metricTotal(installs, 'installs')).toBe(70);
-    expect(metricTotal(installs, 'installs', { from: '2027-01-01', to: '2027-01-02' })).toBe(34);
-    expect(metricTotal(installs, 'installs', { from: '2027-01-08' })).toBe(36);
+    expect(metricTotal(installs, 'sessions')).toBe(70);
+    expect(metricTotal(installs, 'sessions', { from: '2027-01-01', to: '2027-01-02' })).toBe(34);
+    expect(metricTotal(installs, 'sessions', { from: '2027-01-08' })).toBe(36);
   });
 
   it('takes the latest reading of each series for a level', () => {
@@ -63,15 +63,15 @@ describe('metricTotal', () => {
   });
 
   it('is zero with no data, and ignores other metrics and broken values', () => {
-    expect(metricTotal([], 'installs')).toBe(0);
-    expect(metricTotal(installs, 'signups')).toBe(0);
-    expect(metricTotal([...installs, point('2027-01-03', 'installs', Number.NaN)], 'installs')).toBe(70);
+    expect(metricTotal([], 'sessions')).toBe(0);
+    expect(metricTotal(installs, 'key_events')).toBe(0);
+    expect(metricTotal([...installs, point('2027-01-03', 'sessions', Number.NaN)], 'sessions')).toBe(70);
   });
 });
 
 describe('metricBreakdown', () => {
   it('splits by a dimension, largest first, with shares', () => {
-    expect(metricBreakdown(installs, 'installs', 'channel')).toEqual([
+    expect(metricBreakdown(installs, 'sessions', 'channel')).toEqual([
       { key: 'npm', value: 60, share: 60 / 70 },
       { key: 'unknown', value: 6, share: 6 / 70 },
       { key: 'docker', value: 4, share: 4 / 70 },
@@ -86,16 +86,16 @@ describe('metricBreakdown', () => {
   });
 
   it('gives zero shares when everything is zero, and nothing when there is no data', () => {
-    expect(metricBreakdown([point('2027-01-01', 'installs', 0, { channel: 'npm' })], 'installs', 'channel')).toEqual([
+    expect(metricBreakdown([point('2027-01-01', 'sessions', 0, { channel: 'npm' })], 'sessions', 'channel')).toEqual([
       { key: 'npm', value: 0, share: 0 },
     ]);
-    expect(metricBreakdown([], 'installs', 'channel')).toEqual([]);
+    expect(metricBreakdown([], 'sessions', 'channel')).toEqual([]);
   });
 });
 
 describe('metricBuckets and sparklineValues', () => {
   it('lines whole buckets up with the end of the range and drops spare days at the start', () => {
-    const buckets = metricBuckets(installs, 'installs', { from: '2027-01-01', to: '2027-01-09' }, 4);
+    const buckets = metricBuckets(installs, 'sessions', { from: '2027-01-01', to: '2027-01-09' }, 4);
     expect(buckets).toEqual([
       { from: '2027-01-02', to: '2027-01-05', value: 20 },
       { from: '2027-01-06', to: '2027-01-09', value: 36 },
@@ -103,7 +103,7 @@ describe('metricBuckets and sparklineValues', () => {
   });
 
   it('fills a flow with zero and carries a level forward', () => {
-    expect(metricBuckets(installs, 'installs', { from: '2027-01-03', to: '2027-01-08' }, 2).map((b) => b.value)).toEqual([
+    expect(metricBuckets(installs, 'sessions', { from: '2027-01-03', to: '2027-01-08' }, 2).map((b) => b.value)).toEqual([
       0, 0, 36,
     ]);
     expect(metricBuckets(followers, 'followers', { from: '2027-01-03', to: '2027-01-08' }, 2).map((b) => b.value)).toEqual([
@@ -112,13 +112,13 @@ describe('metricBuckets and sparklineValues', () => {
   });
 
   it('gives no buckets for a range shorter than one bucket', () => {
-    expect(metricBuckets(installs, 'installs', { from: '2027-01-01', to: '2027-01-03' }, 7)).toEqual([]);
-    expect(metricBuckets(installs, 'installs', { from: '2027-01-05', to: '2027-01-01' })).toEqual([]);
+    expect(metricBuckets(installs, 'sessions', { from: '2027-01-01', to: '2027-01-03' }, 7)).toEqual([]);
+    expect(metricBuckets(installs, 'sessions', { from: '2027-01-05', to: '2027-01-01' })).toEqual([]);
   });
 
   it('returns the last N buckets for a sparkline', () => {
-    expect(sparklineValues(installs, 'installs', '2027-01-08', { count: 4, days: 2 })).toEqual([34, 0, 0, 36]);
-    expect(sparklineValues([], 'installs', '2027-01-08')).toEqual(Array(12).fill(0));
+    expect(sparklineValues(installs, 'sessions', '2027-01-08', { count: 4, days: 2 })).toEqual([34, 0, 0, 36]);
+    expect(sparklineValues([], 'sessions', '2027-01-08')).toEqual(Array(12).fill(0));
   });
 });
 
@@ -160,7 +160,7 @@ describe('compareMetric', () => {
   it('compares a flow by daily average across periods of different length', () => {
     const result = compareMetric(
       installs,
-      'installs',
+      'sessions',
       { from: '2027-01-08', to: '2027-01-08' },
       { from: '2027-01-01', to: '2027-01-02' },
     );
@@ -182,7 +182,7 @@ describe('compareMetric', () => {
 
   it('has no change when the earlier period has no data', () => {
     expect(
-      compareMetric(installs, 'installs', { from: '2027-01-01', to: '2027-01-08' }, { from: '2026-12-01', to: '2026-12-08' })
+      compareMetric(installs, 'sessions', { from: '2027-01-01', to: '2027-01-08' }, { from: '2026-12-01', to: '2026-12-08' })
         .change,
     ).toBeUndefined();
   });
@@ -401,7 +401,7 @@ describe('with the sample data', () => {
   const data = sampleDataFromConfig();
 
   it('gives a 12-point sparkline of real numbers for every metric', () => {
-    for (const name of ['installs', 'sessions', 'followers', 'active_users'] as const) {
+    for (const name of ['sessions', 'key_events', 'followers'] as const) {
       const values = sparklineValues(data.metricPoints, name, data.range.to);
       expect(values).toHaveLength(12);
       expect(values.every((value) => Number.isFinite(value) && value > 0)).toBe(true);
@@ -415,8 +415,8 @@ describe('with the sample data', () => {
     expect(rows.some((row) => row.pieces > 1)).toBe(true);
   });
 
-  it('breaks installs down by channel with shares that add up to 1', () => {
-    const rows = metricBreakdown(data.metricPoints, 'installs', 'channel');
+  it('breaks visits down by channel with shares that add up to 1', () => {
+    const rows = metricBreakdown(data.metricPoints, 'sessions', 'channel');
     expect(rows.length).toBeGreaterThan(1);
     expect(rows.reduce((sum, row) => sum + row.share, 0)).toBeCloseTo(1);
   });
