@@ -43,6 +43,9 @@ export default defineConfig({
   // to add the two together.
   installs: {
     guide: 'https://example.com/docs/install',
+    // The release day, YYYY-MM-DD. Counting starts at 00:00 UTC that day; before
+    // it the page says the CLI is not released yet.
+    // launch: '2026-01-15',
     platforms: [
       { id: 'npm', label: 'npm', command: 'npm install --global acme-cli', source: { type: 'npm', packages: ['acme-cli'] } },
       { id: 'pypi', label: 'Python', command: 'pipx install acme-cli', source: { type: 'pypi', packages: ['acme-cli'] } },

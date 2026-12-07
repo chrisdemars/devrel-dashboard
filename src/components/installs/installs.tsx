@@ -14,6 +14,7 @@ import { INSTALLS_FILE } from '@/lib/installs/local';
 import {
   installBuckets,
   installsRange,
+  isPrelaunch,
   installsViewHref,
   parseInstallsView,
   platformSeries,
@@ -22,6 +23,7 @@ import {
   sourceLabel,
   sourcePackages,
   totalInstalls,
+  BASELINE_DAYS,
   type InstallsView,
   type PlatformTotal,
 } from '@/lib/installs/view';
@@ -68,14 +70,33 @@ export async function Installs({ config, searchParams }: InstallsProps) {
               : `The "${result.mode}" data mode has no installs yet. Use DATA_MODE=local or DATA_MODE=sample.`}
           </ChartEmpty>
         </Card>
-        <PlatformsTable totals={platformTotals(platformSeries(config, { daily: [], snapshots: [] }), { from: today(), to: today() })} />
+        <PlatformsTable totals={platformTotals(platformSeries(config, { daily: [], snapshots: [] }), { from: today(), to: today() })} config={config} />
       </>
     );
   }
 
   const { data } = result;
   const series = platformSeries(config, data);
-  const range = installsRange(view.range, today(), series);
+
+  if (isPrelaunch(config, today())) {
+    const empty = platformTotals(series, { from: today(), to: today() });
+    return (
+      <>
+        <Card className="flex flex-col gap-2">
+          <h2 className="text-lg font-semibold">Not released yet</h2>
+          <p className="text-sm text-muted">
+            Counting starts at launch: <span className="text-ink">{formatDay(config.launch!)}, 00:00 UTC</span>. Downloads before then
+            come from testing, CI, mirrors and scanners, not users, so they are left out. They set each platform&apos;s pre-launch
+            baseline below: the background level to read the launch numbers against.
+          </p>
+        </Card>
+        <PlatformsTable totals={empty} config={config} />
+        {data.updated && <p className="font-mono text-xs text-muted">Last collected {formatDay(data.updated.slice(0, 10))}.</p>}
+      </>
+    );
+  }
+
+  const range = installsRange(view.range, today(), series, config.launch);
   const totals = platformTotals(series, range);
   const count = totalInstalls(totals);
   const previous = view.range === 'all' ? undefined : previousTotal(series, range);
@@ -161,7 +182,7 @@ export async function Installs({ config, searchParams }: InstallsProps) {
         </ChartCard>
       </div>
 
-      <PlatformsTable totals={totals} guide={config.guide} />
+      <PlatformsTable totals={totals} config={config} />
       {data.updated && <p className="font-mono text-xs text-muted">Last collected {formatDay(data.updated.slice(0, 10))}.</p>}
     </>
   );
@@ -180,7 +201,12 @@ function Stat({ label, value, children }: { label: string; value: string; childr
 }
 
 /** Every install method in the guide: its command, where its numbers come from and what it counted. */
-function PlatformsTable({ totals, guide }: { totals: PlatformTotal[]; guide?: string }) {
+function PlatformsTable({ totals, config }: { totals: PlatformTotal[]; config: InstallsConfig }) {
+  const { guide, launch } = config;
+  const prelaunch = isPrelaunch(config, today());
+  const installs = (t: PlatformTotal) =>
+    t.value !== null ? formatNumber(t.value) : prelaunch && t.series.status !== 'none' ? `From ${formatDay(launch!)}` : NO_DATA;
+  const baseline = (t: PlatformTotal) => (t.series.baseline === undefined ? '—' : `${formatNumber(Math.round(t.series.baseline))} a day`);
   return (
     <ChartCard
       title="Install methods"
@@ -188,20 +214,30 @@ function PlatformsTable({ totals, guide }: { totals: PlatformTotal[]; guide?: st
     >
       <DataTable
         table={{
-          columns: ['Platform', 'Install command', 'Counted from', 'Packages', 'Installs', 'Share'],
+          columns: ['Platform', 'Install command', 'Counted from', 'Packages', 'Installs', 'Share', ...(launch ? ['Pre-launch baseline'] : [])],
           textColumns: 4,
           rows: totals.map((t) => [
             t.series.platform.label,
             t.series.platform.command ?? '—',
             sourceLabel(t.series.platform),
             sourcePackages(t.series.platform).join(', ') || '—',
-            t.value === null ? NO_DATA : formatNumber(t.value),
+            installs(t),
             t.share === null ? '—' : formatPercent(t.share),
+            ...(launch ? [baseline(t)] : []),
           ]),
         }}
       />
       <p className="text-xs text-muted">
-        Downloads and pulls as each platform counts them: they include CI runs and reinstalls, so they are not unique users.
+        Downloads and pulls as each platform counts them: they include CI runs, reinstalls and automated downloads, so they
+        are not unique users.
+        {launch && (
+          <>
+            {' '}
+            Counted from launch, {formatDay(launch)} at 00:00 UTC. The pre-launch baseline is the average a day over the{' '}
+            {BASELINE_DAYS} days before launch, when no user could have installed: the background of testing, CI, mirrors and
+            scanners.
+          </>
+        )}
         {guide && (
           <>
             {' '}

@@ -2,6 +2,7 @@
 // Secrets (API keys, tokens) never go here; they stay in .env.
 
 import { z } from 'zod';
+import { isDay } from '../dates';
 
 const text = z.string().trim().min(1, 'must not be empty');
 
@@ -101,6 +102,14 @@ export const configSchema = z.strictObject({
     .strictObject({
       /** The setup guide the install methods come from, linked from the page. */
       guide: z.url('must be a full URL, e.g. https://example.com/docs/install').optional(),
+      /**
+       * The day the CLI is released, YYYY-MM-DD. Counting starts at 00:00 UTC
+       * that day (the platforms count days in UTC). Before it the page says the
+       * CLI is not released yet, and downloads before it (your own testing, CI,
+       * mirrors and scanners) only set each platform's pre-launch baseline.
+       * Leave out to count everything collected.
+       */
+      launch: z.string().refine(isDay, 'must be a date written as YYYY-MM-DD, e.g. 2026-12-09').optional(),
       /** One entry per install method in the guide, in the order it lists them. */
       platforms: z
         .array(

@@ -1,7 +1,7 @@
 // Pulls each platform's public numbers. Used by scripts/collect-installs.ts;
 // the network call is passed in, so tests run offline.
 
-import { addDays } from '../dates';
+import { addDays, today } from '../dates';
 import {
   dockerHubUrl,
   githubReleasesUrl,
@@ -9,8 +9,8 @@ import {
   parseDockerHub,
   parseGithubReleases,
   parseNpmRange,
-  parsePypiOverall,
-  pypiOverallUrl,
+  parsePypiSystem,
+  pypiSystemUrl,
   type FetchJson,
 } from './sources';
 import type { DailyCount, InstallsData, Platform, Snapshot } from './types';
@@ -25,16 +25,30 @@ export interface Collected {
   snapshots: Snapshot[];
 }
 
-/** One platform's numbers, read on `day`. A platform with no public data returns nothing. */
+/** Hours after midnight UTC in which a snapshot still counts as the day before's closing total. */
+export const SNAPSHOT_GRACE_HOURS = 3;
+
+/**
+ * The day a running-total snapshot taken at `now` closes. The workflow takes
+ * it just before midnight UTC; a run that starts late, shortly after
+ * midnight, still closes the day before.
+ */
+export function snapshotDay(now: Date): string {
+  return today(new Date(now.getTime() - SNAPSHOT_GRACE_HOURS * 3_600_000));
+}
+
+/** One platform's numbers, read at `now`. A platform with no public data returns nothing. */
 export async function collectPlatform(
   platform: Platform,
-  day: string,
+  now: Date,
   fetchJson: FetchJson,
   env: Record<string, string | undefined> = {},
 ): Promise<Collected> {
   const { source } = platform;
   const collected: Collected = { daily: [], snapshots: [] };
   if (source.type === 'none') return collected;
+  const day = today(now);
+  const closes = snapshotDay(now);
 
   for (const pkg of source.packages) {
     switch (source.type) {
@@ -44,14 +58,14 @@ export async function collectPlatform(
         break;
       }
       case 'pypi': {
-        for (const row of parsePypiOverall(await fetchJson(pypiOverallUrl(pkg)))) {
+        for (const row of parsePypiSystem(await fetchJson(pypiSystemUrl(pkg)))) {
           collected.daily.push({ ...row, platform: platform.id, package: pkg });
         }
         break;
       }
       case 'docker-hub': {
         const total = parseDockerHub(await fetchJson(dockerHubUrl(pkg)));
-        collected.snapshots.push({ date: day, platform: platform.id, package: pkg, total });
+        collected.snapshots.push({ date: closes, platform: platform.id, package: pkg, total });
         break;
       }
       case 'github-releases': {
@@ -63,7 +77,7 @@ export async function collectPlatform(
           total += result.total;
           if (result.releases < 100) break;
         }
-        collected.snapshots.push({ date: day, platform: platform.id, package: pkg, total });
+        collected.snapshots.push({ date: closes, platform: platform.id, package: pkg, total });
         break;
       }
     }
