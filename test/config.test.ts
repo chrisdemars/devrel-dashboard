@@ -1,8 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import exampleConfig from '../devrel.config.example';
 import activeConfig from '../src/lib/config';
-import { BUILT_IN_TAGS, ConfigError, PAGE_LABELS, parseConfig } from '../src/lib/config/schema';
-import { allSources, selectSources } from '../src/lib/sources';
+import { ConfigError, parseConfig } from '../src/lib/config/schema';
 
 const problems = (input: unknown): string[] => {
   try {
@@ -23,28 +22,16 @@ describe('parseConfig', () => {
     expect(activeConfig.org.name).not.toBe('');
   });
 
-  test('only org.name is required; everything else gets a default', () => {
-    const config = parseConfig({ org: { name: 'Acme' } });
-    expect(config).toMatchObject({
+  test('only org.name is required; the theme gets defaults', () => {
+    expect(parseConfig({ org: { name: 'Acme' } })).toEqual({
+      org: { name: 'Acme' },
       theme: { preset: 'default', fonts: { stylesheets: [] } },
-      sources: { enabled: 'all' },
-      attribution: { tag: 'team=dr' },
-      ga4: { keyEvents: [] },
-      team: { people: 1 },
-      pages: PAGE_LABELS,
-      tags: { builtIn: BUILT_IN_TAGS, suggested: [] },
     });
-    expect(config.launch).toBeUndefined();
   });
 
-  test('a partial section keeps the other defaults', () => {
-    const config = parseConfig({
-      org: { name: 'Acme' },
-      theme: { fonts: { heading: 'Lora' } },
-      pages: { content: 'Blog and video' },
-    });
+  test('a partial theme keeps the other defaults', () => {
+    const config = parseConfig({ org: { name: 'Acme' }, theme: { fonts: { heading: 'Lora' } } });
     expect(config.theme).toEqual({ preset: 'default', fonts: { heading: 'Lora', stylesheets: [] } });
-    expect(config.pages).toEqual({ ...PAGE_LABELS, content: 'Blog and video' });
   });
 
   test('a missing org name is reported by its path', () => {
@@ -57,51 +44,16 @@ describe('parseConfig', () => {
     expect(
       problems({
         org: { name: 'Acme', url: 'example.com' },
-        launch: { date: '12/15/2026', label: 'Launch' },
-        attribution: { tag: 'team' },
-        sources: { enabled: 'some' },
-        tags: { suggested: ['npm', 'npm'] },
+        theme: { fonts: { stylesheets: ['/a.css', '/a.css'] } },
       }),
-    ).toEqual([
-      'org.url: must be a full URL, e.g. https://example.com',
-      "sources.enabled: must be 'all' or a list of source ids",
-      'attribution.tag: must look like name=value in lowercase, e.g. team=dr',
-      'launch.date: must be a date like 2026-12-31',
-      'tags.suggested: must not contain duplicates',
-    ]);
-  });
-
-  test('a date that does not exist is rejected', () => {
-    for (const date of ['2026-13-01', '2026-02-30']) {
-      expect(problems({ org: { name: 'Acme' }, launch: { date, label: 'Launch' } })).toEqual([
-        'launch.date: is not a real calendar date',
-      ]);
-    }
+    ).toEqual(['org.url: must be a full URL, e.g. https://example.com', 'theme.fonts.stylesheets: must not contain duplicates']);
   });
 
   test('a misspelled setting is called out', () => {
-    expect(problems({ org: { name: 'Acme' }, pages: { overveiw: 'Home' }, them: {} })).toEqual([
-      'pages.overveiw: unknown setting (check the spelling)',
-      'them: unknown setting (check the spelling)',
-    ]);
+    expect(problems({ org: { name: 'Acme' }, them: {} })).toEqual(['them: unknown setting (check the spelling)']);
   });
 
   test('the error message names the file to fix', () => {
     expect(() => parseConfig({})).toThrow(/Invalid DevRel config\. Fix config\/devrel\.config\.ts[^\n]*\n {2}- org: is required/);
-  });
-});
-
-describe('selectSources', () => {
-  test("'all' keeps every source", () => {
-    expect(selectSources(allSources, 'all')).toEqual(allSources);
-  });
-
-  test('a list keeps only those sources', () => {
-    expect(selectSources(allSources, ['metricool', 'ga4']).map((s) => s.id)).toEqual(['ga4', 'metricool']);
-  });
-
-  test('an unknown id is a config error that lists the known ids', () => {
-    expect(() => selectSources(allSources, ['ga4', 'npm'])).toThrow(ConfigError);
-    expect(() => selectSources(allSources, ['ga4', 'npm'])).toThrow(/sources\.enabled: unknown source "npm"\. Known sources: ga4, /);
   });
 });

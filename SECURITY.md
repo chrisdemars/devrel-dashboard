@@ -31,8 +31,8 @@ Please include:
 This is a volunteer-run project, so there is no guaranteed response time. The maintainers will confirm the report, work on a fix with you in the private advisory, and credit you in it unless you ask them not to.
 
 ## Secrets in this project
-The dashboard reads API tokens and service account keys for the sources it connects to. They live in `.env` and `secrets/`, which are gitignored, along with `data/`.
+Any API tokens or keys the dashboard uses live in `.env` and `secrets/`, which are gitignored, along with `data/`.
 
 - Never commit `.env`, `secrets/` or `data/`.
-- Never paste keys, tokens or service account files into issues, pull requests or logs. Check the output of `npm run status` and `npm run collect` before you share it.
+- Never paste keys, tokens or service account files into issues, pull requests or logs.
 - If a key is exposed, revoke it and create a new one straight away. Deleting the commit or the comment is not enough.

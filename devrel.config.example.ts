@@ -26,36 +26,4 @@ export default defineConfig({
     //   stylesheets: ['https://fonts.googleapis.com/css2?family=Inter:wght@400..700&family=JetBrains+Mono:wght@400..700&display=swap'],
     // },
   },
-
-  sources: {
-    // 'all', or a list of source ids from `npm run status`,
-    // e.g. ['ga4', 'metricool', 'conferences'].
-    enabled: 'all',
-  },
-
-  ga4: {
-    // e.g. ['product_click', 'demo_request', 'install_click'].
-    // Leave empty to report every event marked as a key event.
-    keyEvents: [],
-  },
-
-  launch: {
-    date: '2026-12-15',
-    label: 'Acme CLI launch',
-  },
-
-  team: {
-    // How many people do this work today. The Capacity page works out what one more would add.
-    people: 1,
-  },
-
-  // Rename any page. Pages you leave out keep their default label.
-  pages: {
-    // e.g. content: 'Blog and video',
-  },
-
-  tags: {
-    // builtIn: the activity types. The defaults cover most teams.
-    suggested: ['launch', 'npm', 'docs'],
-  },
 });
