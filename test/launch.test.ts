@@ -27,35 +27,38 @@ describe('chartBucketDays', () => {
 });
 
 describe('getLaunch', () => {
-  it('gives three headline numbers from DevRel links, with trends and notes', async () => {
+  it('leads with install clicks from DevRel links', async () => {
     const { kpis } = await launch('');
-    expect(kpis.map((kpi) => kpi.id)).toEqual(['key_events', 'sessions', 'key_event_rate']);
+    expect(kpis.map((kpi) => kpi.id)).toEqual(['install_clicks', 'sessions', 'install_click_rate']);
     for (const kpi of kpis) {
       expect(kpi.note.length).toBeGreaterThan(10);
       expect(kpi.trend.every(Number.isFinite)).toBe(true);
       expect(kpi.attribution).toBe('tracked');
     }
+    expect(kpis[0].note).toMatch(/^npm gets the most/);
     expect(kpis[2].value).toMatch(/^\d+(\.\d)?%$/);
   });
 
-  it('stacks key events by event, and the columns add up to the total', async () => {
-    const { events } = await launch(`range=custom&from=${addDays(data.range.to, -27)}&to=${data.range.to}`);
-    expect(events.bucket).toBe('week');
-    expect(events.series.length).toBeGreaterThan(0);
-    const sum = events.rows.flatMap((row) => Object.values(row.values)).reduce((a, b) => a + b, 0);
-    expect(sum).toBe(events.total);
+  it('stacks install clicks by package manager, and the columns add up to the total', async () => {
+    const { clicks } = await launch(`range=custom&from=${addDays(data.range.to, -27)}&to=${data.range.to}`);
+    expect(clicks.bucket).toBe('week');
+    expect(clicks.series.map((s) => s.label)).toEqual(['npm', 'Homebrew', 'GitHub', 'Docker Hub', 'Download from the site', 'Install button or copied command']);
+    const sum = clicks.rows.flatMap((row) => Object.values(row.values)).reduce((a, b) => a + b, 0);
+    expect(sum).toBe(clicks.total);
   });
 
-  it('keeps each event in its color whatever the range', async () => {
-    const colors = async (query: string) => Object.fromEntries((await launch(query)).events.series.map((s) => [s.key, s.colorIndex]));
-    const all = await colors('');
-    const month = await colors('range=month');
-    for (const [key, color] of Object.entries(month)) expect(all[key]).toBe(color);
+  it('keeps each package manager in its color whatever the range', async () => {
+    const colors = async (query: string) => Object.fromEntries((await launch(query)).clicks.series.map((s) => [s.key, s.colorIndex]));
+    expect(await colors('range=month')).toEqual(await colors(''));
+    expect((await colors(''))['npm']).toBe(0);
   });
 
-  it('ranks activities by key events, with shares that add up to 1', async () => {
-    const { byActivity } = await launch('');
-    expect(byActivity.rows.map((row) => row.value)).toEqual([...byActivity.rows.map((row) => row.value)].sort((a, b) => b - a));
+  it('ranks package managers and activities, with shares that add up to 1', async () => {
+    const { byPackageManager, byActivity } = await launch('');
+    for (const rows of [byPackageManager.rows, byActivity.rows]) {
+      expect(rows.map((row) => row.value)).toEqual([...rows.map((row) => row.value)].sort((a, b) => b - a));
+    }
+    expect(byPackageManager.rows.reduce((sum, row) => sum + row.share, 0)).toBeCloseTo(1);
     expect(byActivity.rows.length).toBeLessThanOrEqual(10);
     expect(byActivity.caption).toMatch(/drove the most/);
   });
@@ -66,11 +69,14 @@ describe('getLaunch', () => {
     expect((await first('compare=target')).progress).toBeGreaterThan(0);
   });
 
-  it('shows zeros, not errors, with no data', async () => {
-    const empty = createSampleStore({ ...data, metricPoints: [] });
+  it('shows zeros before the launch, and says whether analytics is connected', async () => {
+    const before = await launch(`range=custom&from=${data.range.from}&to=${addDays(data.launchDate, -1)}`);
+    expect(before.kpis[0].value).toBe('0');
+    expect(before.clicks).toMatchObject({ total: 0, series: [] });
+    expect(before.connected).toBe(true);
+    const empty = createSampleStore({ ...data, metricPoints: [], sourceStatuses: [] });
     const result = await launch('', empty);
     expect(result.kpis.map((kpi) => kpi.value)).toEqual(['0', '0', '–']);
-    expect(result.events).toMatchObject({ total: 0, series: [] });
-    expect(result.byActivity.total).toBe(0);
+    expect(result.connected).toBe(false);
   });
 });

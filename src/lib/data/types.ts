@@ -104,6 +104,7 @@ export const METRICS = [
   'sessions', // per day, by channel
   'engaged_sessions', // per day, by channel
   'key_events', // per day, by event
+  'install_clicks', // per day, by package_manager: clicks to install from DevRel visits
   'followers', // total on that day, by platform
 ] as const;
 

@@ -14,12 +14,14 @@
 
 import type { protos } from '@google-analytics/data';
 import config from '../config';
+import { INSTALLER_EXTENSIONS, installDomainPattern, LINK_EVENTS, packageManagerOf } from '../installs';
 import { tagPattern } from '../utm';
 import { env, listSetting, lookbackDays, type Source } from './core';
 
 type ReportRequest = protos.google.analytics.data.v1beta.IRunReportRequest;
 type ReportResponse = protos.google.analytics.data.v1beta.IRunReportResponse;
 type Filter = protos.google.analytics.data.v1beta.IFilter;
+type FilterExpression = protos.google.analytics.data.v1beta.IFilterExpression;
 
 function rowsToObjects(response: ReportResponse, dims: string[], mets: string[]) {
   return (response.rows ?? []).map((row) => ({
@@ -42,6 +44,7 @@ const ga4: Source = {
     { name: 'GA4_PROPERTY_ID', required: true, help: 'Numeric GA4 property ID (Admin > Property details)' },
     { name: 'GOOGLE_APPLICATION_CREDENTIALS', required: true, help: 'Path to the service account JSON key, e.g. ./secrets/ga4-service-account.json' },
     { name: 'GA4_KEY_EVENTS', config: 'ga4.keyEvents', required: false, help: 'Key event names to report, e.g. product_click, demo_request, install_click' },
+    { name: 'GA4_INSTALL_EVENTS', config: 'ga4.installEvents', required: false, help: 'Events the site sends for an install button or copied command, e.g. install_click' },
   ],
   async collect() {
     const { BetaAnalyticsDataClient } = await import('@google-analytics/data');
@@ -50,19 +53,44 @@ const ga4: Source = {
     const days = lookbackDays();
     const tag = config.attribution.tag;
     const keyEvents = listSetting(ga4, 'GA4_KEY_EVENTS');
-    const report = (dims: string[], mets: string[], extra?: Filter) =>
+    const installEvents = listSetting(ga4, 'GA4_INSTALL_EVENTS');
+    const report = (dims: string[], mets: string[], extra?: FilterExpression) =>
       runDevrelReport(client, { property, days, tag, dims, mets, extra });
 
-    const [traffic, events] = await Promise.all([
+    // Install clicks: outbound clicks and downloads to a package registry, and any install events.
+    const toRegistry: FilterExpression = {
+      andGroup: {
+        expressions: [
+          { filter: { fieldName: 'eventName', inListFilter: { values: LINK_EVENTS } } },
+          { filter: { fieldName: 'linkDomain', stringFilter: { matchType: 'PARTIAL_REGEXP', value: installDomainPattern(), caseSensitive: false } } },
+        ],
+      },
+    };
+    // Downloads of installers and archives, not PDFs or images.
+    const downloads: FilterExpression = {
+      andGroup: {
+        expressions: [
+          { filter: { fieldName: 'eventName', stringFilter: { matchType: 'EXACT', value: 'file_download' } } },
+          { filter: { fieldName: 'fileExtension', inListFilter: { values: INSTALLER_EXTENSIONS, caseSensitive: false } } },
+        ],
+      },
+    };
+    const ownEvents: FilterExpression[] = installEvents.length
+      ? [{ filter: { fieldName: 'eventName', inListFilter: { values: installEvents } } }]
+      : [];
+    const installFilter: FilterExpression = { orGroup: { expressions: [toRegistry, downloads, ...ownEvents] } };
+
+    const [traffic, events, installs] = await Promise.all([
       report(['date', 'sessionCampaignName', 'sessionSource', 'landingPage'], ['sessions', 'engagedSessions']),
       report(
         ['date', 'sessionCampaignName', 'sessionSource', 'landingPage', 'eventName'],
         ['keyEvents'],
-        keyEvents.length ? { fieldName: 'eventName', inListFilter: { values: keyEvents } } : undefined,
+        keyEvents.length ? { filter: { fieldName: 'eventName', inListFilter: { values: keyEvents } } } : undefined,
       ),
+      report(['date', 'sessionCampaignName', 'sessionSource', 'landingPage', 'eventName', 'linkDomain'], ['eventCount'], installFilter),
     ]);
 
-    const points = ga4Points(traffic, events);
+    const points = [...ga4Points(traffic, events), ...installPoints(installs, installEvents)];
     const activities = new Set(points.map((point) => point.dimensions.campaign));
     return {
       period: { days },
@@ -80,7 +108,7 @@ interface DevrelReport {
   tag: string;
   dims: string[];
   mets: string[];
-  extra?: Filter;
+  extra?: FilterExpression;
 }
 
 type Row = Record<string, string | number>;
@@ -99,7 +127,7 @@ async function runDevrelReport(
     dateRanges: [{ startDate: `${days}daysAgo`, endDate: 'yesterday' }],
     dimensions: dims.map((name) => ({ name })),
     metrics: mets.map((name) => ({ name })),
-    dimensionFilter: extra ? { andGroup: { expressions: [{ filter: devrel }, { filter: extra }] } } : { filter: devrel },
+    dimensionFilter: extra ? { andGroup: { expressions: [{ filter: devrel }, extra] } } : { filter: devrel },
     limit: 100000,
   };
   const [response] = await client.runReport(request);
@@ -151,6 +179,27 @@ export function ga4Points(traffic: Row[], events: Row[]) {
       value: Number(row.keyEvents),
       dimensions: { campaign: activityOf(row), channel: String(row.sessionSource), event: String(row.eventName) },
     });
+  }
+  return [...merged.values()];
+}
+
+/**
+ * Daily install clicks by activity, channel and package manager, from the
+ * install report. Clicks that lead nowhere to install from are left out.
+ */
+export function installPoints(rows: Row[], installEvents: string[] = []) {
+  type Point = { date: string; metric: string; value: number; dimensions: Record<string, string> };
+  const merged = new Map<string, Point>();
+  for (const row of rows) {
+    const packageManager = packageManagerOf(String(row.eventName), String(row.linkDomain ?? ''), installEvents);
+    const value = Number(row.eventCount);
+    if (!packageManager || !(value > 0)) continue;
+    const dimensions = { campaign: activityOf(row), channel: String(row.sessionSource), package_manager: packageManager };
+    const point = { date: day(row.date), metric: 'install_clicks', value, dimensions };
+    const key = JSON.stringify([point.date, dimensions]);
+    const existing = merged.get(key);
+    if (existing) existing.value += value;
+    else merged.set(key, point);
   }
   return [...merged.values()];
 }

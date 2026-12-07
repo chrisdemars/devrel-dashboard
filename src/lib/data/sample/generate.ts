@@ -326,6 +326,21 @@ export function generateSampleData(options: SampleOptions): SampleData {
 
   }
 
+  // Install clicks from DevRel visits, by package manager: a spike at launch that settles, and a bump after
+  // each talk. The variation is worked out from the date, so it draws no random numbers and leaves the
+  // rest of the sample data unchanged.
+  const INSTALL_SHARES = { npm: 0.46, homebrew: 0.2, github: 0.14, docker: 0.1, download: 0.06, install_button: 0.04 };
+  const CLICK_CHANNELS = ['linkedin', 'x', 'youtube'];
+  for (const day of days.filter(launched)) {
+    const d = sinceLaunch(day);
+    const daily = 40 * (1 + 3 * Math.exp(-d / 6)) * (1 + 0.01 * d) * talkBump(day) * weekdayFactor(day);
+    Object.entries(INSTALL_SHARES).forEach(([packageManager, share], i) => {
+      const wobble = 1 + 0.15 * Math.sin(d * 1.3 + i * 2.1);
+      const channel = CLICK_CHANNELS[(d + i) % CLICK_CHANNELS.length];
+      point(day, 'install_clicks', daily * share * wobble, 'ga4', { package_manager: packageManager, campaign: campaignOn(day, i), channel });
+    });
+  }
+
   const followers = { ...FOLLOWERS };
   for (const day of days.filter((d) => weekday(d) === 1)) {
     for (const platform of Object.keys(followers) as (keyof typeof followers)[]) {
@@ -361,6 +376,7 @@ export function generateSampleData(options: SampleOptions): SampleData {
     return [
       ...goal('sessions', total('sessions', period), 1.1),
       ...goal('key_events', total('key_events', period), 1.2),
+      ...goal('install_clicks', total('install_clicks', period), 1.2),
       { metric: 'influenced_pipeline_usd' as const, period, value: 150_000 },
     ];
   });
