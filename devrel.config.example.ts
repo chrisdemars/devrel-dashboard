@@ -26,4 +26,13 @@ export default defineConfig({
     //   stylesheets: ['https://fonts.googleapis.com/css2?family=Inter:wght@400..700&family=JetBrains+Mono:wght@400..700&display=swap'],
     // },
   },
+
+  // The links DevRel shares, for the activations chart. Each link points at
+  // `destination` and adds utm_source and utm_medium for where it was posted:
+  //   https://example.com/cli?utm_source=linkedin&utm_medium=social&utm_campaign=launch&team=dr
+  activations: {
+    destination: 'https://example.com/cli',
+    campaign: 'launch',
+    marker: { key: 'team', value: 'dr' },
+  },
 });
