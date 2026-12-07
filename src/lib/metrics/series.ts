@@ -14,6 +14,7 @@ export const METRIC_KINDS: Record<MetricName, MetricKind> = {
   sessions: 'flow',
   engaged_sessions: 'flow',
   key_events: 'flow',
+  install_clicks: 'flow',
   followers: 'level',
 };
 

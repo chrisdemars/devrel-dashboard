@@ -113,6 +113,12 @@ export const configSchema = z.strictObject({
     .strictObject({
       /** Key event names to report. Empty means every event marked as a key event. */
       keyEvents: list,
+      /**
+       * Events the site already sends for an install button or a copied
+       * install command, e.g. install_click. Outbound clicks to package
+       * registries and file downloads count as install clicks without this.
+       */
+      installEvents: list,
     })
     .prefault({}),
 
