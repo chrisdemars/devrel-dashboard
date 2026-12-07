@@ -44,6 +44,26 @@ export const configSchema = z.strictObject({
         .prefault({}),
     })
     .prefault({}),
+
+  /**
+   * DevRel attribution activations: visits to one page through links that
+   * DevRel shares. Every DevRel link points at `destination` and carries the
+   * same campaign and marker; utm_source and utm_medium change per post.
+   *
+   *   https://example.com/cli?utm_source=linkedin&utm_medium=social&utm_campaign=launch&team=dr
+   *
+   * Leave out to hide the activations chart.
+   */
+  activations: z
+    .strictObject({
+      /** The page DevRel links lead to, without the query string. */
+      destination: z.url('must be a full URL, e.g. https://example.com/cli'),
+      /** The utm_campaign value every DevRel link carries. */
+      campaign: text,
+      /** An extra query parameter that marks a link as DevRel's, e.g. team=dr. */
+      marker: z.strictObject({ key: text, value: text }),
+    })
+    .optional(),
 });
 
 /** What you write in devrel.config.ts. Only `org.name` is required. */

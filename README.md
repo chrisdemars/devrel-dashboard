@@ -39,8 +39,27 @@ cp .env.example .env
 | `org.logo` | `{ src, alt }`, shown beside the app name | none |
 | `theme.preset` | The color preset. See [Theme](#theme) | `default` |
 | `theme.fonts` | Heading, body and mono font families, and the stylesheets that load them | system fonts |
+| `activations` | The DevRel link structure: `destination`, `campaign` and `marker`. See [Activations](#activations) | none (chart hidden) |
 
 Keys and tokens never go in the config; they belong in `.env`, which is gitignored. `DATA_MODE=sample` (the default) shows a "Sample data" badge in the header.
+
+## Activations
+The home page charts **DevRel attribution activations**: visits to one page through links DevRel shares. Every DevRel link points at the same page and carries the same campaign and marker; `utm_source` and `utm_medium` say where it was posted:
+
+```
+https://example.com/cli?utm_source=linkedin&utm_medium=social&utm_campaign=launch&team=dr
+```
+
+Set the structure in the `activations` section of your config. The dashboard shows activations per day or week (total, or split by source or medium), the change against the previous period, and totals by source, by medium and by source and medium pair.
+
+With `DATA_MODE=sample` the numbers are generated. With `DATA_MODE=local` they are read from `data/activations.json` (gitignored):
+
+```json
+{
+  "updated": "2026-12-07T18:00:00Z",
+  "rows": [{ "date": "2026-12-07", "source": "linkedin", "medium": "social", "count": 12 }]
+}
+```
 
 ## Theme
 The dashboard is dark by default, with a light theme behind the toggle in the header. Printing always uses the light theme.
