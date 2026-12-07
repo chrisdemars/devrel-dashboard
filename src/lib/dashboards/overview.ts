@@ -20,6 +20,8 @@ import {
   trendBucketDays,
 } from '../metrics';
 import type { SourceStatus } from '../sources/core';
+import { DEFAULT_TAG } from '../utm';
+import { attributedActivities, type AttributedActivities } from './attributed';
 import { dealBuckets } from './shared';
 import { standing } from './standing';
 
@@ -46,6 +48,8 @@ export interface OverviewKpi {
 
 export interface Overview {
   kpis: OverviewKpi[];
+  /** Visits from links ending with the DevRel tag, per activity. */
+  activities: AttributedActivities;
   launch?: { label: string; date: string; /** Days from today; negative once it has happened. */ daysAway: number };
   sources: { total: number; byStatus: { status: SourceStatus; count: number }[] };
 }
@@ -67,6 +71,7 @@ export async function getOverview(
   filters: Filters,
   context: FilterContext,
   launch?: { date: string; label: string },
+  tag = DEFAULT_TAG,
 ): Promise<Overview> {
   const range: DateRange = { from: filters.from, to: filters.to };
   const compareWith = comparisonRange(filters, context);
@@ -199,8 +204,10 @@ export async function getOverview(
     },
   ];
 
+  const ga4 = statuses.find((source) => source.id === 'ga4');
   return {
     kpis,
+    activities: attributedActivities(points, range, { tag, connected: ga4?.status === 'ok' }),
     ...(launch && { launch: { ...launch, daysAway: daysBetween(context.today, launch.date) } }),
     sources: sourceSummary(statuses),
   };

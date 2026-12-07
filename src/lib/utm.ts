@@ -6,11 +6,10 @@
 // the analytics reports free of near-duplicates such as "YouTube", "youtube.com"
 // and "yt", and leaves other teams' channel reports working.
 //
-// Attribution: the campaign always starts with a reserved prefix ("devrel" by
-// default, `attribution.campaignPrefix` in the config). That prefix is what
-// marks a visit, key event or sign-up as driven by DevRel, so no other team
-// should use it. The rest of the campaign names the activity, e.g.
-// "devrel-blog-npm-end-of-life", so every result maps back to one piece of work.
+// Attribution: every link ends with a reserved tag ("team=dr" by default,
+// `attribution.tag` in the config). The tag is what marks a visit as driven by
+// DevRel, so no other team should use it. The campaign names the activity, e.g.
+// "blog-npm-end-of-life", so every result maps back to one piece of work.
 //
 // Every value is lowercase ASCII with words joined by hyphens.
 
@@ -65,13 +64,13 @@ export interface ChannelInfo {
   use: string;
 }
 
-/** The campaign prefix used when the config does not set one. */
-export const DEFAULT_CAMPAIGN_PREFIX = 'devrel';
+/** The tag used when the config does not set one. */
+export const DEFAULT_TAG = 'team=dr';
 
 export interface UtmParams {
   source: string;
   medium: string;
-  /** Always starts with the attribution prefix, e.g. "devrel-blog-npm-end-of-life". */
+  /** The activity, e.g. "blog-npm-end-of-life". */
   campaign: string;
   /** The same as the campaign: GA4 reports it as the campaign ID. */
   id: string;
@@ -83,12 +82,10 @@ export interface UtmInput {
   /** One of CHANNEL_IDS. */
   channel: string;
   /**
-   * The DevRel activity the link belongs to, e.g. "blog-npm-end-of-life". The
-   * prefix is added for you. Optional for a conference, where it defaults to the event.
+   * The DevRel activity the link belongs to, e.g. "blog-npm-end-of-life".
+   * Optional for a conference, where it defaults to the event.
    */
   campaign?: string;
-  /** The attribution prefix. Defaults to "devrel". */
-  prefix?: string;
   content?: string;
   term?: string;
   /** Livestream (required) and community (optional): where the link is posted. */
@@ -101,6 +98,8 @@ export interface UtmInput {
 
 export interface UtmUrlInput extends UtmInput {
   url: string;
+  /** The attribution tag added at the end, e.g. "team=dr". Defaults to DEFAULT_TAG. */
+  tag?: string;
 }
 
 // Letters that Unicode normalization does not split into a base letter and an accent.
@@ -151,16 +150,27 @@ export function conferenceCampaign(event: string, date?: string | number): strin
   return slug.split('-').includes(year) ? slug : `${slug}-${year}`;
 }
 
-/** The campaign with the attribution prefix in front, added only once. */
-export function withPrefix(campaign: string, prefix = DEFAULT_CAMPAIGN_PREFIX): string {
-  const start = requireSlug('The attribution prefix', prefix);
-  return campaign === start || campaign.startsWith(`${start}-`) ? campaign : `${start}-${campaign}`;
+const TAG = /^([a-z0-9_]+)=([a-z0-9_-]+)$/;
+
+/** Splits a tag such as "team=dr" into its parameter name and value. */
+export function parseTag(tag = DEFAULT_TAG): { name: string; value: string } {
+  const match = TAG.exec(tag.trim().toLowerCase());
+  if (!match) throw new UtmError(`The tag "${tag}" must look like name=value, e.g. team=dr.`);
+  return { name: match[1], value: match[2] };
 }
 
-/** True when a utm_campaign (or GA4 campaign name) marks DevRel work. Case is ignored. */
-export function isDevrelCampaign(campaign: string | undefined, prefix = DEFAULT_CAMPAIGN_PREFIX): boolean {
-  const value = campaign?.trim().toLowerCase() ?? '';
-  return value.startsWith(`${prefix.toLowerCase()}-`);
+/**
+ * A regular expression (RE2, as GA4 accepts) that finds the tag in a path
+ * with its query string, e.g. "/cli?utm_source=x&team=dr".
+ */
+export function tagPattern(tag = DEFAULT_TAG): string {
+  const { name, value } = parseTag(tag);
+  return `[?&]${name}=${value}(&|#|$)`;
+}
+
+/** True when a URL, or a path with its query string, carries the tag. Case is ignored. */
+export function hasTag(link: string | undefined, tag = DEFAULT_TAG): boolean {
+  return new RegExp(tagPattern(tag), 'i').test(link ?? '');
 }
 
 export function isChannel(value: string): value is ChannelId {
@@ -192,7 +202,7 @@ export function buildUtmParams(input: UtmInput): UtmParams {
   const source = channelSource(id, channel, input);
   // A conference link promotes the event itself unless a campaign says otherwise.
   const activity = channel.event && !input.campaign?.trim() ? source : requireSlug('A campaign', input.campaign);
-  const campaign = withPrefix(activity, input.prefix);
+  const campaign = activity;
   const content = optionalSlug('The content', input.content) ?? channel.content;
   const term = optionalSlug('The term', input.term);
 
@@ -225,23 +235,25 @@ function isUtmPair(pair: string): boolean {
 
 /**
  * Tags a link. Other query parameters and the #fragment are kept as they are;
- * any utm_* parameters already on the link are replaced. The order is always
- * source, medium, campaign, id, content, term.
+ * any utm_* parameters (and the attribution tag) already on the link are
+ * replaced. The order is always source, medium, campaign, id, content, term,
+ * then the attribution tag last.
  */
 export function buildUtmUrl(input: UtmUrlInput): string {
   const url = parseUrl(input.url);
   const utm = buildUtmParams(input);
+  const tag = parseTag(input.tag);
 
   // The query is edited as text because URLSearchParams would re-encode the
   // parameters that are not ours (%20 becomes +, for example).
   const kept = url.search
     .slice(1)
     .split('&')
-    .filter((pair) => pair && !isUtmPair(pair));
+    .filter((pair) => pair && !isUtmPair(pair) && pair.split('=')[0].toLowerCase() !== tag.name);
   const tags = (['source', 'medium', 'campaign', 'id', 'content', 'term'] as const).flatMap((key) =>
     utm[key] ? [`utm_${key}=${utm[key]}`] : [],
   );
-  url.search = [...kept, ...tags].join('&');
+  url.search = [...kept, ...tags, `${tag.name}=${tag.value}`].join('&');
   return url.toString();
 }
 

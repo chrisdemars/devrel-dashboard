@@ -310,18 +310,27 @@ export function generateSampleData(options: SampleOptions): SampleData {
   const talkBump = (day: string) =>
     1 + talkBumps.reduce((bump, talk) => { const d = daysBetween(talk, day); return bump + (d >= 0 && d < 6 ? 0.5 * (1 - d / 6) : 0); }, 0);
 
+  // Each channel's visits belong to one of the three latest blog posts: the post, its video and its social
+  // posts all link with its campaign. Picking it draws no random numbers, so the rest of the sample data
+  // is unchanged.
+  const blogCampaigns = blogDays.map((date, i) => ({ date, campaign: slug(BLOG_TITLES[i % BLOG_TITLES.length]).split('-').slice(0, 4).join('-') }));
+  const campaignOn = (day: string, k = 0) => {
+    const published = blogCampaigns.filter((blog) => blog.date <= day);
+    return published.at(-1 - (k % Math.max(1, Math.min(3, published.length))))?.campaign ?? 'launch-teaser';
+  };
+
   const activations: number[] = [];
   for (const day of days) {
     let sessions = 0;
-    for (const [channel, base] of Object.entries(SESSION_CHANNELS)) {
+    for (const [k, [channel, base]] of Object.entries(SESSION_CHANNELS).entries()) {
       const blogLift = channel === 'organic_social' && (blogDaySet.has(day) || blogDaySet.has(addDays(day, -1))) ? 1.6 : 1;
       const value = base * growth(day) * weekdayFactor(day) * blogLift * (channel === 'referral' ? talkBump(day) : 1) * noise(random);
       sessions += value;
-      point(day, 'sessions', value, 'ga4', { channel });
-      point(day, 'engaged_sessions', value * random.float(0.55, 0.68), 'ga4', { channel });
+      point(day, 'sessions', value, 'ga4', { channel, campaign: campaignOn(day, k) });
+      point(day, 'engaged_sessions', value * random.float(0.55, 0.68), 'ga4', { channel, campaign: campaignOn(day, k) });
     }
     keyEvents.forEach((event, i) => {
-      point(day, 'key_events', sessions * (0.022 / (i + 1)) * (launched(day) ? 2 : 1) * noise(random, 0.3), 'ga4', { event });
+      point(day, 'key_events', sessions * (0.022 / (i + 1)) * (launched(day) ? 2 : 1) * noise(random, 0.3), 'ga4', { event, campaign: campaignOn(day) });
     });
 
     if (launched(day)) {
