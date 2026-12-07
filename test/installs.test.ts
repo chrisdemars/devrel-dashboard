@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { describe, expect, test } from 'vitest';
 import { parseConfig } from '../src/lib/config/schema';
-import { collectPlatform, mergeCollected } from '../src/lib/installs/collect';
+import { collectPlatform, mergeCollected, snapshotDay } from '../src/lib/installs/collect';
 import { parseInstallsFile, readInstallsFile } from '../src/lib/installs/local';
 import { sampleInstalls } from '../src/lib/installs/sample';
 import {
@@ -13,14 +13,17 @@ import {
   parseDockerHub,
   parseGithubReleases,
   parseNpmRange,
-  parsePypiOverall,
-  pypiOverallUrl,
+  parsePypiSystem,
+  pypiSystemUrl,
   type FetchJson,
 } from '../src/lib/installs/sources';
 import type { InstallsConfig, InstallsData, Platform } from '../src/lib/installs/types';
 import {
   installBuckets,
+  BASELINE_DAYS,
   installsRange,
+  isPrelaunch,
+  prelaunchBaseline,
   installsViewHref,
   parseInstallsView,
   platformSeries,
@@ -60,20 +63,21 @@ describe('platform sources', () => {
     expect(() => parseNpmRange({ error: 'package @acme/nope not found' })).toThrow(/npm downloads/);
   });
 
-  test('PyPI: only downloads without mirrors, oldest first', () => {
-    expect(pypiOverallUrl('Acme-CLI')).toBe('https://pypistats.org/api/packages/acme-cli/overall?mirrors=false');
+  test('PyPI: only downloads that report an operating system, oldest first', () => {
+    expect(pypiSystemUrl('Acme-CLI')).toBe('https://pypistats.org/api/packages/acme-cli/system?mirrors=false');
     expect(
-      parsePypiOverall({
+      parsePypiSystem({
         data: [
-          { category: 'with_mirrors', date: '2026-12-02', downloads: 99 },
-          { category: 'without_mirrors', date: '2026-12-02', downloads: 20 },
-          { category: 'without_mirrors', date: '2026-12-01', downloads: 81 },
+          { category: 'Linux', date: '2026-12-02', downloads: 11 },
+          { category: 'Darwin', date: '2026-12-02', downloads: 9 },
+          { category: 'null', date: '2026-12-02', downloads: 400 },
+          { category: 'Windows', date: '2026-12-01', downloads: 3 },
         ],
         package: 'acme-cli',
-        type: 'overall_downloads',
+        type: 'system_downloads',
       }),
     ).toEqual([
-      { date: '2026-12-01', count: 81 },
+      { date: '2026-12-01', count: 3 },
       { date: '2026-12-02', count: 20 },
     ]);
   });
@@ -107,7 +111,7 @@ describe('collecting', () => {
     const fetchJson: FetchJson = async (url) => ({
       downloads: [{ day: '2026-12-06', downloads: url.includes('%40acme') ? 7 : 3 }],
     });
-    const collected = await collectPlatform(npm, '2026-12-07', fetchJson);
+    const collected = await collectPlatform(npm, new Date('2026-12-07T23:50:00Z'), fetchJson);
     expect(collected.snapshots).toEqual([]);
     expect(collected.daily).toEqual([
       { date: '2026-12-06', count: 7, platform: 'npm', package: '@acme/cli' },
@@ -116,7 +120,7 @@ describe('collecting', () => {
   });
 
   test('running-total platforms store a snapshot for the day', async () => {
-    const collected = await collectPlatform(docker, '2026-12-07', fake({ [dockerHubUrl('acme/cli')]: { pull_count: 50 } }));
+    const collected = await collectPlatform(docker, new Date('2026-12-07T23:50:00Z'), fake({ [dockerHubUrl('acme/cli')]: { pull_count: 50 } }));
     expect(collected.snapshots).toEqual([{ date: '2026-12-07', platform: 'docker', package: 'acme/cli', total: 50 }]);
   });
 
@@ -127,13 +131,19 @@ describe('collecting', () => {
       const page = Number(new URL(url).searchParams.get('page'));
       return page === 1 ? Array.from({ length: 100 }, () => ({ assets: [{ download_count: 1 }] })) : [{ assets: [{ download_count: 4 }] }];
     };
-    const collected = await collectPlatform(github, '2026-12-07', fetchJson, { GITHUB_TOKEN: 'x' });
+    const collected = await collectPlatform(github, new Date('2026-12-07T23:50:00Z'), fetchJson, { GITHUB_TOKEN: 'x' });
     expect(collected.snapshots[0].total).toBe(104);
     expect(seen).toEqual(['Bearer x', 'Bearer x']);
   });
 
+  test('a snapshot taken shortly after midnight UTC closes the day before', () => {
+    expect(snapshotDay(new Date('2026-12-08T23:50:00Z'))).toBe('2026-12-08');
+    expect(snapshotDay(new Date('2026-12-09T00:40:00Z'))).toBe('2026-12-08');
+    expect(snapshotDay(new Date('2026-12-09T03:00:00Z'))).toBe('2026-12-09');
+  });
+
   test('a platform with no public data is never fetched', async () => {
-    const collected = await collectPlatform(brew, '2026-12-07', fake({}));
+    const collected = await collectPlatform(brew, new Date('2026-12-07T23:50:00Z'), fake({}));
     expect(collected).toEqual({ daily: [], snapshots: [] });
   });
 
@@ -258,6 +268,53 @@ describe('installs per platform', () => {
   test('"all time" starts on the first day any platform has numbers', () => {
     expect(installsRange('all', '2026-12-07', series)).toEqual({ from: '2026-12-03', to: '2026-12-07' });
     expect(installsRange('30d', '2026-12-07', series).from).toBe('2026-11-08');
+  });
+});
+
+describe('launch', () => {
+  const daily = (date: string, count: number) => ({ date, platform: 'npm', package: '@acme/cli', count });
+  const launchConfig: InstallsConfig = { launch: '2026-12-09', platforms: [{ ...npm, source: { type: 'npm', packages: ['@acme/cli'] } }, docker, brew] };
+  const before: InstallsData = {
+    daily: [daily('2026-11-07', 500), daily('2026-12-07', 40), daily('2026-12-08', 20)],
+    snapshots: [
+      { date: '2026-12-07', platform: 'docker', package: 'acme/cli', total: 100 },
+      { date: '2026-12-08', platform: 'docker', package: 'acme/cli', total: 106 },
+    ],
+  };
+
+  test('before launch nothing counts, and the days before set the baseline', () => {
+    const series = platformSeries(launchConfig, before);
+    expect(series.map((s) => s.status)).toEqual(['pending', 'pending', 'none']);
+    expect(series[0].note).toBe('No numbers since launch yet');
+    // 60 over the 30 days before launch; Nov 7 is older than that.
+    expect(series[0].baseline).toBe(60 / BASELINE_DAYS);
+    // Docker covers one day before launch: Dec 8, 6 pulls.
+    expect(series[1].baseline).toBe(6);
+    expect(isPrelaunch(launchConfig, '2026-12-08')).toBe(true);
+    expect(isPrelaunch(launchConfig, '2026-12-09')).toBe(false);
+    expect(isPrelaunch(config, '2026-12-08')).toBe(false);
+  });
+
+  test('from launch day on, only days from launch count', () => {
+    const after: InstallsData = {
+      daily: [...before.daily, daily('2026-12-09', 70), daily('2026-12-10', 30)],
+      snapshots: [...before.snapshots, { date: '2026-12-09', platform: 'docker', package: 'acme/cli', total: 150 }],
+    };
+    const series = platformSeries(launchConfig, after);
+    expect(series[0]).toMatchObject({ status: 'ok', since: '2026-12-09', rows: [{ date: '2026-12-09', count: 70 }, { date: '2026-12-10', count: 30 }] });
+    expect(series[1]).toMatchObject({ status: 'ok', since: '2026-12-09', rows: [{ date: '2026-12-09', count: 44 }] });
+    const range = installsRange('90d', '2026-12-10', series, launchConfig.launch);
+    expect(range).toEqual({ from: '2026-12-09', to: '2026-12-10' });
+    expect(totalInstalls(platformTotals(series, range))).toBe(144);
+    expect(previousTotal(series, range)).toBeUndefined();
+  });
+
+  test('no baseline without days collected before launch', () => {
+    expect(prelaunchBaseline([{ date: '2026-12-09', count: 5 }], '2026-12-09', '2026-12-09')).toBeUndefined();
+  });
+
+  test('the launch date must be a real day', () => {
+    expect(() => parseConfig({ org: { name: 'Acme' }, installs: { launch: '2026-12-32', platforms: [npm] } })).toThrow(/installs.launch/);
   });
 });
 

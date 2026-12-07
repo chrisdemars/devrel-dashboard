@@ -80,14 +80,16 @@ List each install method in the `installs` section of your config, with the `sou
 | `source.type` | Numbers | `packages` |
 |---|---|---|
 | `npm` | Daily downloads from the npm downloads API | npm package names |
-| `pypi` | Daily downloads without mirrors from pypistats.org (pip, pipx, uv) | PyPI project names |
+| `pypi` | Daily downloads from pypistats.org (pip, pipx, uv), without mirrors, counting only those that report an operating system: most bots and scanners report none | PyPI project names |
 | `docker-hub` | Docker Hub's running pull count, compared day to day | Images, `namespace/name` |
 | `github-releases` | Release asset downloads, compared day to day | Repos, `owner/name` |
 | `none` | No public statistics (a custom Homebrew tap, a self-hosted apt or yum repo, an install script). Shown as "No data available", never as 0 | none; add a `reason` |
 
-Several names on one platform are added together, e.g. a package and its older alias. No keys are needed; `GITHUB_TOKEN` in `.env` is optional and only raises GitHub's rate limit.
+Several names on one platform are added together, e.g. a package and its older alias.
 
-`npm run collect:installs` fetches every platform into `data/installs.json` (gitignored). Run it once a day, by hand or with cron: Docker Hub and GitHub only give running totals, so their daily numbers start after the second daily snapshot, and pypistats keeps only about 180 days, so older days are kept from earlier runs. With `DATA_MODE=sample` the numbers are generated.
+**Launch.** Before release, every download comes from your own testing, CI, registry mirrors and scanners. Set `installs.launch` to the release day (`YYYY-MM-DD`) and counting starts at 00:00 UTC that day; the platforms count days in UTC. Until then the page says the CLI is not released yet. The table also shows each platform's **pre-launch baseline**: its average downloads a day over the 30 days before launch, the background level to read the launch numbers against. No keys are needed; `GITHUB_TOKEN` in `.env` is optional and only raises GitHub's rate limit.
+
+`npm run collect:installs` fetches every platform into `data/installs.json` (gitignored). Run it once a day, just before midnight UTC, by hand, with cron or with a scheduled CI job: Docker Hub and GitHub only give running totals, so their daily numbers come from one snapshot a day, filed under the UTC day it closes (a run up to 3 hours after midnight still closes the day before). They start after the second daily snapshot, and pypistats keeps only about 180 days, so older days are kept from earlier runs. With `DATA_MODE=sample` the numbers are generated.
 
 Downloads and pulls are counted as each platform counts them: they include CI runs and reinstalls, so they are not unique users.
 

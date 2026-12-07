@@ -3,15 +3,16 @@
 //
 //   npm run collect:installs
 //
-// Run it once a day, by hand or on a schedule: Docker Hub and GitHub only give
-// a running total, so their daily numbers come from one snapshot a day. npm
-// and PyPI give daily counts, and each run fetches them again. No key is
-// needed; GITHUB_TOKEN in .env is optional and only raises GitHub's rate limit.
+// Run it once a day, just before midnight UTC: Docker Hub and GitHub only give
+// a running total, so their daily numbers come from one snapshot a day, filed
+// under the UTC day it closes (a run up to 3 hours after midnight still closes
+// the day before). npm and PyPI give daily counts, and each run fetches them
+// again. No key is needed; GITHUB_TOKEN in .env is optional and only raises
+// GitHub's rate limit.
 
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import config from '../src/lib/config';
-import { today } from '../src/lib/dates';
 import { collectPlatform, mergeCollected, type Collected } from '../src/lib/installs/collect';
 import { INSTALLS_FILE, readInstallsFile } from '../src/lib/installs/local';
 import { fetchJson } from '../src/lib/installs/sources';
@@ -25,7 +26,7 @@ async function main() {
   const installs = config.installs;
   if (!installs) fail('add an "installs" section to config/devrel.config.ts first.');
 
-  const day = today();
+  const now = new Date();
   const fresh: Collected = { daily: [], snapshots: [] };
   const failed: string[] = [];
 
@@ -35,7 +36,7 @@ async function main() {
       continue;
     }
     try {
-      const collected = await collectPlatform(platform, day, fetchJson, process.env);
+      const collected = await collectPlatform(platform, now, fetchJson, process.env);
       fresh.daily.push(...collected.daily);
       fresh.snapshots.push(...collected.snapshots);
       const days = collected.daily.length;

@@ -62,6 +62,8 @@ export interface PlatformSeries {
   since?: string;
   /** Why there is no number, for 'pending' and 'none'. */
   note?: string;
+  /** Average downloads a day before launch, when a launch date is set and days before it were collected. */
+  baseline?: number;
   /** Position in the chart palette, by config order, so a platform keeps its color. Null for 'none'. */
   colorIndex: number | null;
 }
@@ -93,27 +95,59 @@ export function platformSeries(config: InstallsConfig, data: InstallsData): Plat
       )
       .filter((rows) => rows.length > 0);
 
-    if (perPackage.length === 0) {
-      const note = isDailySource(source.type)
-        ? 'Not collected yet'
-        : `Collecting: ${SOURCE_NAMES[source.type]} gives a running total, so daily numbers start after the second daily snapshot`;
-      return { platform, status: 'pending', rows: [], note, colorIndex };
-    }
+    const collecting = isDailySource(source.type)
+      ? 'Not collected yet'
+      : `Collecting: ${SOURCE_NAMES[source.type]} gives a running total, so daily numbers start after the second daily snapshot`;
+    if (perPackage.length === 0) return { platform, status: 'pending', rows: [], note: collecting, colorIndex };
 
     // Count from the first day every package has numbers, so no day is missing a package.
-    const since = perPackage.map((rows) => rows.reduce((min, row) => (row.date < min ? row.date : min), rows[0].date)).sort().at(-1)!;
+    const covered = perPackage.map((rows) => rows.reduce((min, row) => (row.date < min ? row.date : min), rows[0].date)).sort().at(-1)!;
     const sums = new Map<string, number>();
     for (const rows of perPackage) {
-      for (const row of rows) if (row.date >= since) sums.set(row.date, (sums.get(row.date) ?? 0) + row.count);
+      for (const row of rows) if (row.date >= covered) sums.set(row.date, (sums.get(row.date) ?? 0) + row.count);
     }
-    const rows = [...sums].map(([date, count]) => ({ date, count })).sort((a, b) => a.date.localeCompare(b.date));
-    return { platform, status: 'ok', rows, since, colorIndex };
+    const all = [...sums].map(([date, count]) => ({ date, count })).sort((a, b) => a.date.localeCompare(b.date));
+    if (!config.launch) return { platform, status: 'ok', rows: all, since: covered, colorIndex };
+
+    // After launch only the days from launch on count; the days before set the baseline.
+    const baseline = prelaunchBaseline(all, covered, config.launch);
+    const rows = all.filter((row) => row.date >= config.launch!);
+    if (rows.length === 0) {
+      return { platform, status: 'pending', rows: [], baseline, colorIndex, note: covered > config.launch ? collecting : 'No numbers since launch yet' };
+    }
+    return { platform, status: 'ok', rows, since: covered > config.launch ? covered : config.launch, baseline, colorIndex };
   });
 }
 
-/** The days a range covers. "All time" starts on the first day any platform has numbers. */
-export function installsRange(range: RangeOption, lastDay: string, series: PlatformSeries[]): DayRange {
-  return resolveRange(range, lastDay, series.flatMap((s) => (s.since ? [{ date: s.since }] : [])));
+/** How many days before launch the baseline averages. */
+export const BASELINE_DAYS = 30;
+
+/**
+ * Average downloads a day in the BASELINE_DAYS before launch, when no real
+ * user could have installed: the platform's background of testing, CI,
+ * mirrors and scanners. Undefined when no day before launch was collected.
+ */
+export function prelaunchBaseline(rows: { date: string; count: number }[], covered: string, launch: string): number | undefined {
+  const from = addDays(launch, -BASELINE_DAYS);
+  const start = covered > from ? covered : from;
+  if (start >= launch) return undefined;
+  const days = eachDay(start, addDays(launch, -1)).length;
+  const sum = rows.reduce((acc, row) => (row.date >= start && row.date < launch ? acc + row.count : acc), 0);
+  return sum / days;
+}
+
+/** True before the launch day starts, at 00:00 UTC. */
+export function isPrelaunch(config: InstallsConfig, day: string): boolean {
+  return config.launch !== undefined && day < config.launch;
+}
+
+/**
+ * The days a range covers. "All time" starts on the first day any platform
+ * has numbers, and no range starts before launch.
+ */
+export function installsRange(range: RangeOption, lastDay: string, series: PlatformSeries[], launch?: string): DayRange {
+  const days = resolveRange(range, lastDay, series.flatMap((s) => (s.since ? [{ date: s.since }] : [])));
+  return launch && days.from < launch && launch <= lastDay ? { from: launch, to: days.to } : days;
 }
 
 export interface PlatformTotal {
@@ -204,9 +238,9 @@ export function sourceLabel(platform: Platform): string {
   const { source } = platform;
   switch (source.type) {
     case 'npm':
-      return 'npm downloads API, daily downloads';
+      return 'npm downloads API, daily downloads (includes automated)';
     case 'pypi':
-      return 'pypistats.org, daily downloads without mirrors';
+      return 'pypistats.org, daily downloads that report an OS';
     case 'docker-hub':
       return 'Docker Hub pull count, compared day to day';
     case 'github-releases':

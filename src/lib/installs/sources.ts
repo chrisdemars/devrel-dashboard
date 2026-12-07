@@ -4,7 +4,7 @@
 // GitHub's rate limit.
 //
 //   npm          https://api.npmjs.org/downloads/range/<from>:<to>/<package>
-//   PyPI         https://pypistats.org/api/packages/<package>/overall?mirrors=false
+//   PyPI         https://pypistats.org/api/packages/<package>/system?mirrors=false
 //   Docker Hub   https://hub.docker.com/v2/repositories/<namespace>/<name>/
 //   GitHub       https://api.github.com/repos/<owner>/<name>/releases
 
@@ -38,17 +38,22 @@ export function parseNpmRange(body: unknown): { date: string; count: number }[] 
   return parse(npmRange, body, 'npm downloads').downloads.map((d) => ({ date: d.day, count: d.downloads }));
 }
 
-export function pypiOverallUrl(pkg: string): string {
-  return `https://pypistats.org/api/packages/${encodeURIComponent(pkg.toLowerCase())}/overall?mirrors=false`;
+export function pypiSystemUrl(pkg: string): string {
+  return `https://pypistats.org/api/packages/${encodeURIComponent(pkg.toLowerCase())}/system?mirrors=false`;
 }
 
-const pypiOverall = z.object({ data: z.array(z.object({ category: z.string(), date: day, downloads: count })) });
+const pypiSystem = z.object({ data: z.array(z.object({ category: z.string(), date: day, downloads: count })) });
 
-/** Daily downloads from pypistats.org, without mirrors (about the last 180 days). */
-export function parsePypiOverall(body: unknown): { date: string; count: number }[] {
+/**
+ * Daily downloads from pypistats.org, without mirrors, counting only those
+ * that report an operating system. pip, pipx and uv always send one; most
+ * bots and scanners send none (category "null"), so they are left out.
+ * pypistats keeps about the last 180 days.
+ */
+export function parsePypiSystem(body: unknown): { date: string; count: number }[] {
   const byDay = new Map<string, number>();
-  for (const row of parse(pypiOverall, body, 'pypistats').data) {
-    if (row.category !== 'without_mirrors') continue;
+  for (const row of parse(pypiSystem, body, 'pypistats').data) {
+    if (row.category === 'null') continue;
     byDay.set(row.date, (byDay.get(row.date) ?? 0) + row.downloads);
   }
   return [...byDay].map(([date, n]) => ({ date, count: n })).sort((a, b) => a.date.localeCompare(b.date));
