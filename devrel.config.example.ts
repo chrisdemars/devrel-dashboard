@@ -35,4 +35,26 @@ export default defineConfig({
     campaign: 'launch',
     marker: { key: 'team', value: 'dr' },
   },
+
+  // CLI installs by platform: one entry per install method in your setup
+  // guide. `source` says where its public numbers come from: npm, pypi,
+  // docker-hub (namespace/name), github-releases (owner/name), or none for a
+  // method with no public statistics. List an older alias beside a package
+  // to add the two together.
+  installs: {
+    guide: 'https://example.com/docs/install',
+    platforms: [
+      { id: 'npm', label: 'npm', command: 'npm install --global acme-cli', source: { type: 'npm', packages: ['acme-cli'] } },
+      { id: 'pypi', label: 'Python', command: 'pipx install acme-cli', source: { type: 'pypi', packages: ['acme-cli'] } },
+      { id: 'docker', label: 'Docker', command: 'docker run acme/cli', source: { type: 'docker-hub', packages: ['acme/cli'] } },
+      { id: 'download', label: 'Manual download', command: 'GitHub releases', source: { type: 'github-releases', packages: ['acme/cli'] } },
+      {
+        id: 'homebrew',
+        label: 'Homebrew',
+        command: 'brew install acme/tap/acme-cli',
+        source: { type: 'none', reason: 'A custom tap: Homebrew publishes analytics only for its core formulae' },
+      },
+      { id: 'apt', label: 'apt', command: 'sudo apt-get install acme-cli', source: { type: 'none', reason: 'A self-hosted repository with no public statistics' } },
+    ],
+  },
 });

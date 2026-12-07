@@ -15,7 +15,8 @@
     "lint": "eslint",
     "typecheck": "next typegen && tsc --noEmit",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "collect:installs": "node --env-file-if-exists=.env --import tsx scripts/collect-installs.ts"
   },
   "dependencies": {
     "next": "^16.4.6",
@@ -32,6 +33,7 @@
     "eslint": "^9.39.5",
     "eslint-config-next": "^16.4.6",
     "tailwindcss": "^4.3.3",
+    "tsx": "^4.23.15",
     "typescript": "^5.9.3",
     "vitest": "^5.1.0"
   }

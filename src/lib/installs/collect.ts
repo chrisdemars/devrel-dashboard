@@ -1,0 +1,95 @@
+// Pulls each platform's public numbers. Used by scripts/collect-installs.ts;
+// the network call is passed in, so tests run offline.
+
+import { addDays } from '../dates';
+import {
+  dockerHubUrl,
+  githubReleasesUrl,
+  npmRangeUrl,
+  parseDockerHub,
+  parseGithubReleases,
+  parseNpmRange,
+  parsePypiOverall,
+  pypiOverallUrl,
+  type FetchJson,
+} from './sources';
+import type { DailyCount, InstallsData, Platform, Snapshot } from './types';
+
+/** How far back each run asks npm for. Older days already collected are kept. */
+export const NPM_HISTORY_DAYS = 365;
+/** GitHub pages through releases 100 at a time; this caps it. */
+const MAX_RELEASE_PAGES = 20;
+
+export interface Collected {
+  daily: DailyCount[];
+  snapshots: Snapshot[];
+}
+
+/** One platform's numbers, read on `day`. A platform with no public data returns nothing. */
+export async function collectPlatform(
+  platform: Platform,
+  day: string,
+  fetchJson: FetchJson,
+  env: Record<string, string | undefined> = {},
+): Promise<Collected> {
+  const { source } = platform;
+  const collected: Collected = { daily: [], snapshots: [] };
+  if (source.type === 'none') return collected;
+
+  for (const pkg of source.packages) {
+    switch (source.type) {
+      case 'npm': {
+        const body = await fetchJson(npmRangeUrl(pkg, addDays(day, -(NPM_HISTORY_DAYS - 1)), day));
+        for (const row of parseNpmRange(body)) collected.daily.push({ ...row, platform: platform.id, package: pkg });
+        break;
+      }
+      case 'pypi': {
+        for (const row of parsePypiOverall(await fetchJson(pypiOverallUrl(pkg)))) {
+          collected.daily.push({ ...row, platform: platform.id, package: pkg });
+        }
+        break;
+      }
+      case 'docker-hub': {
+        const total = parseDockerHub(await fetchJson(dockerHubUrl(pkg)));
+        collected.snapshots.push({ date: day, platform: platform.id, package: pkg, total });
+        break;
+      }
+      case 'github-releases': {
+        const token = env.GITHUB_TOKEN?.trim();
+        const headers: Record<string, string> = token ? { authorization: `Bearer ${token}` } : {};
+        let total = 0;
+        for (let page = 1; page <= MAX_RELEASE_PAGES; page++) {
+          const result = parseGithubReleases(await fetchJson(githubReleasesUrl(pkg, page), headers));
+          total += result.total;
+          if (result.releases < 100) break;
+        }
+        collected.snapshots.push({ date: day, platform: platform.id, package: pkg, total });
+        break;
+      }
+    }
+  }
+  return collected;
+}
+
+function upsert<T extends { date: string; platform: string; package: string }>(stored: T[], fresh: T[]): T[] {
+  const key = (row: T) => `${row.platform}|${row.package}|${row.date}`;
+  const merged = new Map(stored.map((row) => [key(row), row]));
+  for (const row of fresh) merged.set(key(row), row);
+  return [...merged.values()].sort(
+    (a, b) => a.platform.localeCompare(b.platform) || a.package.localeCompare(b.package) || a.date.localeCompare(b.date),
+  );
+}
+
+/**
+ * Adds freshly collected numbers to the stored ones. A fresh number replaces
+ * the stored one for the same platform, package and day (platforms revise
+ * recent days, and a later snapshot on the same day is the better one);
+ * everything else is kept, so history older than a platform serves survives.
+ */
+export function mergeCollected(stored: InstallsData | null, fresh: Collected, updated: string): InstallsData {
+  return {
+    updated,
+    daily: upsert(stored?.daily ?? [], fresh.daily),
+    snapshots: upsert(stored?.snapshots ?? [], fresh.snapshots),
+  };
+}
