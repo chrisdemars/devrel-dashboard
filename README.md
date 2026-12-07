@@ -26,7 +26,7 @@ The Overview's **DevRel attributed activities** chart shows these visits over ti
 The tag survives only if the page it points to keeps the query string. Point links at pages on the site GA4 measures, and check that redirects keep the query string.
 
 Everything is measured from outside the product: no code changes, product data or engineering help are needed. What that means:
-- **Installs** can't be counted: package managers can't say who installed, and download counts can't say who caused them. The closest number is **install clicks**: in a visit that started from a DevRel link, a click through to npm, Homebrew, GitHub, PyPI or Docker Hub, a download of an installer from the site, or an install event the site already sends (`ga4.installEvents`). GA4's enhanced measurement records outbound clicks and file downloads with no code on the page: turn on "Outbound clicks" and "File downloads" under Admin > Data streams. The product launch page is built on these, by package manager and by activity. Copying an install command only counts when the site sends an event for it.
+- **Installs** can't be counted: package managers can't say who installed, and download counts can't say who caused them.
 - **Sign-ups and product use** are not shown. They would need data from inside the product.
 - **Offline moments** (talks, booths, things said on a stream): `npm run utm -- --qr` makes a QR code of the full tagged link for the slide, so no redirect or short-link service is needed.
 - **Follows**: no platform reports who caused a follow, so only accounts DevRel runs count, plus follows a platform credits to a single DevRel post.
@@ -87,7 +87,6 @@ export default defineConfig({
 | `sources.enabled` | `'all'`, or a list of source ids to show and collect | `'all'` |
 | `attribution.tag` | The `name=value` query parameter at the end of every DevRel link. See [Attribution](#attribution) | `team=dr` |
 | `ga4.keyEvents` | GA4 key events to report | every key event |
-| `ga4.installEvents` | Events the site already sends for an install button or a copied command. Outbound clicks to package registries and installer downloads count without it | none |
 | `team.people` | How many people do the work; the staffing model on the Capacity page starts from it | `1` |
 | `launch.date`, `launch.label` | The launch the dashboard counts down to | none |
 | `pages.*` | Labels for each page | built-in labels |

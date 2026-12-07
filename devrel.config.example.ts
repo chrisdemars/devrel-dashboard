@@ -37,10 +37,6 @@ export default defineConfig({
     // e.g. ['product_click', 'demo_request', 'install_click'].
     // Leave empty to report every event marked as a key event.
     keyEvents: [],
-    // Events the site already sends for an install button or a copied command,
-    // e.g. ['install_click']. Clicks to npm, Homebrew, GitHub, PyPI and Docker Hub
-    // count as install clicks without this.
-    installEvents: [],
   },
 
   launch: {
@@ -55,7 +51,7 @@ export default defineConfig({
 
   // Rename any page. Pages you leave out keep their default label.
   pages: {
-    launch: 'Product launch',
+    // e.g. content: 'Blog and video',
   },
 
   tags: {

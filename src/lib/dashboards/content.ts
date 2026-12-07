@@ -22,7 +22,7 @@ import {
   trendBucketDays,
   type ContentRollup,
 } from '../metrics';
-import { chartBucketDays, labelFor, type ChartRow, type ChartSeries } from './launch';
+import { chartBucketDays, labelFor, type ChartRow, type ChartSeries } from './shared';
 import { standing, type Standing } from './standing';
 
 export interface ContentKpi extends Standing {
