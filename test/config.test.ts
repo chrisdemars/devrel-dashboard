@@ -41,10 +41,10 @@ describe('parseConfig', () => {
     const config = parseConfig({
       org: { name: 'Acme' },
       theme: { fonts: { heading: 'Lora' } },
-      pages: { launch: 'CLI launch' },
+      pages: { content: 'Blog and video' },
     });
     expect(config.theme).toEqual({ preset: 'default', fonts: { heading: 'Lora', stylesheets: [] } });
-    expect(config.pages).toEqual({ ...PAGE_LABELS, launch: 'CLI launch' });
+    expect(config.pages).toEqual({ ...PAGE_LABELS, content: 'Blog and video' });
   });
 
   test('a missing org name is reported by its path', () => {

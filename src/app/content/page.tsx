@@ -7,7 +7,7 @@ import { FilterBar, FilterBarFallback } from '@/components/filters/filter-bar';
 import { Card, Eyebrow, Headline, KpiTile } from '@/components/ui';
 import config from '@/lib/config';
 import { getContent, type Content } from '@/lib/dashboards/content';
-import { labelFor } from '@/lib/dashboards/launch';
+import { labelFor } from '@/lib/dashboards/shared';
 import { getDataStore } from '@/lib/data';
 import { getFilters } from '@/lib/filters/server';
 import { formatDay, formatNumber, formatPercent } from '@/lib/format';

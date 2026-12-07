@@ -24,7 +24,6 @@ const isoDate = z.string().superRefine((value, ctx) => {
 /** Navigation and heading label for each page. */
 export const PAGE_LABELS = {
   overview: 'Overview',
-  launch: 'Product launch',
   content: 'Content',
   streams: 'Streams and social',
   events: 'Events',
@@ -113,12 +112,6 @@ export const configSchema = z.strictObject({
     .strictObject({
       /** Key event names to report. Empty means every event marked as a key event. */
       keyEvents: list,
-      /**
-       * Events the site already sends for an install button or a copied
-       * install command, e.g. install_click. Outbound clicks to package
-       * registries and file downloads count as install clicks without this.
-       */
-      installEvents: list,
     })
     .prefault({}),
 
