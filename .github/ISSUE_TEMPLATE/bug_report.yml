@@ -20,9 +20,8 @@ body:
       label: Steps to reproduce
       description: The commands you ran or the pages you opened, in order.
       placeholder: |
-        1. Run `npm run collect`
-        2. Open http://localhost:3000
-        3. ...
+        1. Open http://localhost:3000
+        2. ...
     validations:
       required: true
   - type: textarea
@@ -38,14 +37,6 @@ body:
       description: Include the full error message, if there is one.
     validations:
       required: true
-  - type: textarea
-    id: status
-    attributes:
-      label: Output of npm run status
-      description: Only if the bug involves a data source or the collector. Remove secrets, account ids and real organization names before you paste it.
-      render: text
-    validations:
-      required: false
   - type: input
     id: node
     attributes:

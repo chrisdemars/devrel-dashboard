@@ -1,11 +1,11 @@
-// Kept apart from the data store so the navigation can ask for the mode
-// without loading the store.
+// The data mode, from the DATA_MODE environment variable. The header shows a
+// "Sample data" badge in sample mode.
 
-import type { DataMode } from './types';
+export type DataMode = 'sample' | 'local' | 'supabase';
 
 const MODES: DataMode[] = ['sample', 'local', 'supabase'];
 
-/** The active data mode, from the DATA_MODE environment variable. */
+/** The active data mode. */
 export function dataMode(): DataMode {
   const value = process.env.DATA_MODE?.trim().toLowerCase() || 'sample';
   if (!MODES.includes(value as DataMode)) {
