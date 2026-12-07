@@ -29,6 +29,7 @@ cp .env.example .env
 | `npm test` | Unit tests (Vitest) |
 | `npm run lint` / `npm run typecheck` | ESLint and TypeScript checks |
 | `npm run collect:installs` | Collect CLI installs by platform into `data/installs.json`. See [Installs](#installs) |
+| `npm run report` | Download the DevRel impact report: a PDF and slide-ready PNGs. See [Report](#report) |
 
 ## Configuration
 `config/devrel.config.ts` holds your organization's settings. Only `org.name` is required.
@@ -92,6 +93,21 @@ Several names on one platform are added together, e.g. a package and its older a
 `npm run collect:installs` fetches every platform into `data/installs.json` (gitignored). Run it once a day, just before midnight UTC, by hand, with cron or with a scheduled CI job: Docker Hub and GitHub only give running totals, so their daily numbers come from one snapshot a day, filed under the UTC day it closes (a run up to 3 hours after midnight still closes the day before). They start after the second daily snapshot, and pypistats keeps only about 180 days, so older days are kept from earlier runs. With `DATA_MODE=sample` the numbers are generated.
 
 Downloads and pulls are counted as each platform counts them: they include CI runs and reinstalls, so they are not unique users.
+
+## Report
+`/report` is the **DevRel impact report** for leadership, and `npm run report` downloads it: a PDF to email, and slide-ready PNGs (1920×1080, one per headline or chart) to drop into a deck. Nothing is uploaded or sent.
+
+- **Headline:** DevRel attribution activations for the period, the change on the 30 days before, the top sources and mediums, and a plain-language summary.
+- **Launch:** with `installs.launch` set, reports cover 30-day periods counted from launch: period 1 is the launch day and the 29 days after, with launch week called out; later periods are compared with the launch period too. Without it, a report covers the 30 days up to yesterday.
+- **Installs, for context only:** labelled "All installs, not attributed to DevRel", with each platform's pre-launch baseline.
+
+```sh
+npm run report                  # the latest finished period
+npm run report -- --period 2    # a given period
+npm run report -- --no-build    # reuse the last production build
+```
+
+It builds the app, starts it on a free port and uses your installed Google Chrome to print the PDF and capture the slides. Files go to `reports/<from>_<to>/` (gitignored). It uses `DATA_MODE` from `.env`; in sample mode every page says the numbers are not real.
 
 ## Theme
 The dashboard is dark by default, with a light theme behind the toggle in the header. Printing always uses the light theme.

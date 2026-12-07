@@ -24,6 +24,10 @@ interface TimeChartProps {
   rows: TimeRow[];
   /** Read out by screen readers in place of the drawing. The table under the chart has the numbers. */
   label: string;
+  /** Height in pixels. 280 by default. */
+  height?: number;
+  /** Axis text size in pixels. 11 by default; larger for slides. */
+  fontSize?: number;
 }
 
 const AXIS = { fill: 'var(--muted)', fontSize: 11 };
@@ -65,24 +69,25 @@ function Tip({ active, payload, series }: TipProps) {
 }
 
 /** Columns over time, stacked when there is more than one series. Colors and text come from the theme tokens. */
-export function TimeChart({ series, rows, label }: TimeChartProps) {
+export function TimeChart({ series, rows, label, height = HEIGHT, fontSize = AXIS.fontSize }: TimeChartProps) {
   const data = rows.map((row) => ({ ...row, ...row.values }));
   const last = series.length - 1;
+  const tick = { ...AXIS, fontSize };
 
   return (
-    <div role="img" aria-label={label} style={{ height: HEIGHT }} className="w-full min-w-0">
+    <div role="img" aria-label={label} style={{ height }} className="w-full min-w-0">
       <ResponsiveContainer width="100%" height="100%" minWidth={0}>
         <BarChart data={data} margin={{ top: 8, right: 8, bottom: 0, left: 0 }} barCategoryGap="20%" accessibilityLayer={false}>
           <CartesianGrid vertical={false} stroke="var(--line)" />
-          <XAxis dataKey="label" tick={AXIS} tickLine={false} axisLine={{ stroke: 'var(--line)' }} minTickGap={24} />
-          <YAxis tick={AXIS} tickLine={false} axisLine={false} width={44} tickFormatter={formatNumber} allowDecimals={false} />
+          <XAxis dataKey="label" tick={tick} tickLine={false} axisLine={{ stroke: 'var(--line)' }} minTickGap={24} />
+          <YAxis tick={tick} tickLine={false} axisLine={false} width={Math.round(fontSize * 4)} tickFormatter={formatNumber} allowDecimals={false} />
           <Tooltip content={<Tip series={series} />} cursor={{ fill: 'var(--raised)', opacity: 0.6 }} isAnimationActive={false} />
           {series.map(({ key, colorIndex }, i) => (
             <Bar
               key={key}
               dataKey={key}
               stackId="stack"
-              maxBarSize={28}
+              maxBarSize={Math.round(fontSize * 2.5)}
               fill={seriesColor(colorIndex)}
               // A surface-colored edge leaves a gap between the segments of a stack.
               stroke="var(--surface)"

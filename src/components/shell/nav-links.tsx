@@ -15,7 +15,7 @@ export function NavLinks({ links }: { links: NavLink[] }) {
   return (
     <nav aria-label="Pages" className="flex items-center gap-1">
       {links.map(({ href, label }) => {
-        const current = pathname === href;
+        const current = href === '/' ? pathname === '/' : pathname === href || pathname.startsWith(`${href}/`);
         return (
           <Link
             key={href}

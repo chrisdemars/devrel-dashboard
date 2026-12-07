@@ -14,6 +14,8 @@ export interface ChartTable {
   rows: (string | number)[][];
   /** How many columns on the left hold text rather than numbers. 1 by default. */
   textColumns?: number;
+  /** Let text columns after the first wrap onto several lines, e.g. for notes. Off by default. */
+  wrapText?: boolean;
 }
 
 interface ChartCardProps {
@@ -86,7 +88,7 @@ export function DataTable({ table, className }: { table: ChartTable; className?:
                     {cell}
                   </th>
                 ) : i < textColumns ? (
-                  <td key={i} className="border-b border-line py-1.5 pr-4 whitespace-nowrap">
+                  <td key={i} className={cx('border-b border-line py-1.5 pr-4', table.wrapText ? 'text-muted' : 'whitespace-nowrap')}>
                     {cell}
                   </td>
                 ) : (
