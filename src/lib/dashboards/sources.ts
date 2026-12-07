@@ -29,9 +29,8 @@ export interface SourcesPage {
   summary: string;
 }
 
-const CATEGORY_ORDER: SourceCategory[] = ['cli', 'web', 'social', 'content', 'events', 'business', 'capacity'];
+const CATEGORY_ORDER: SourceCategory[] = ['web', 'social', 'content', 'events', 'business', 'capacity'];
 const CATEGORY_LABELS: Record<SourceCategory, string> = {
-  cli: 'Packages and installs',
   web: 'Website',
   social: 'Social and video',
   content: 'Content',

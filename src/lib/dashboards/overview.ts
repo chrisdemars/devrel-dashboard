@@ -22,7 +22,7 @@ import {
 import type { SourceStatus } from '../sources/core';
 import { DEFAULT_TAG } from '../utm';
 import { attributedActivities, type AttributedActivities } from './attributed';
-import { dealBuckets } from './shared';
+import { dealBuckets, labelFor } from './shared';
 import { standing } from './standing';
 
 export interface OverviewKpi {
@@ -117,9 +117,9 @@ export async function getOverview(
     };
   }
 
-  const installs = metricTotal(points, 'installs', range);
-  const [topChannel] = metricBreakdown(points, 'installs', 'channel', range);
-  const activations = metricTotal(points, 'activations', range);
+  const visits = metricTotal(points, 'sessions', range);
+  const [topChannel] = metricBreakdown(points, 'sessions', 'channel', range);
+  const engaged = metricTotal(points, 'engaged_sessions', range);
   const [topEvent] = metricBreakdown(points, 'key_events', 'event', range);
   const [topTouchpoint] = [...dealTotals.byTouchpoint].sort((a, b) => b.amountUsd - a.amountUsd);
 
@@ -138,24 +138,24 @@ export async function getOverview(
 
   const kpis: OverviewKpi[] = [
     metricKpi(
-      'installs',
-      'Installs from DevRel links',
-      topChannel && installs > 0
-        ? `${topChannel.key} brings ${formatPercent(topChannel.share)} of them.`
-        : 'No installs in this period.',
+      'sessions',
+      'Visits from DevRel links',
+      topChannel && visits > 0
+        ? `${labelFor(topChannel.key)} brings ${formatPercent(topChannel.share)} of them.`
+        : 'No visits from DevRel links in this period.',
     ),
     metricKpi(
-      'activations',
-      'Activations from DevRel links',
-      installs > 0
-        ? `${formatPercent(activations / installs)} of installs go on to a first real use.`
-        : 'No activations in this period.',
+      'engaged_sessions',
+      'Engaged visits from DevRel links',
+      visits > 0
+        ? `${formatPercent(engaged / visits)} of visits from DevRel links stay and read.`
+        : 'No visits from DevRel links in this period.',
     ),
     metricKpi(
       'key_events',
       'Key events from DevRel links',
       topEvent && topEvent.value > 0
-        ? `${topEvent.key} is the most common, with ${formatNumber(topEvent.value)}.`
+        ? `${labelFor(topEvent.key)} is the most common, with ${formatNumber(topEvent.value)}.`
         : 'No key events in this period.',
     ),
     {

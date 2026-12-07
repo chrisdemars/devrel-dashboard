@@ -16,6 +16,6 @@ export const ATTRIBUTION_LABELS: Record<Attribution, string> = {
 export const ATTRIBUTION_DEFINITIONS: Record<Attribution, string> = {
   produced: 'Work DevRel did: posts, videos, streams, talks and help given to other teams.',
   direct: 'The audience of something DevRel made: its viewers, readers and attendees.',
-  tracked: 'Actions that came through a DevRel link, QR code or code: visits, key events, sign-ups and installs.',
+  tracked: 'Actions that came through a DevRel link, QR code or code: visits and key events, such as clicks to install, from links ending with the DevRel tag.',
   influenced: 'Deals where sales confirmed a DevRel touchpoint. Influenced, not sourced.',
 };

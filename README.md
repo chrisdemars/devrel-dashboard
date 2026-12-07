@@ -1,14 +1,14 @@
 # devrel-dashboard
 [![CI](https://github.com/chrisdemars/devrel-dashboard/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/chrisdemars/devrel-dashboard/actions/workflows/ci.yml)
 
-An open-source dashboard for tracking Developer Relations activity and showing its impact: reach, product adoption, pipeline and cost per outcome. Every number on it can be traced to DevRel work; company-wide totals are never counted. See [Attribution](#attribution).
+An open-source dashboard for tracking Developer Relations activity and showing its impact: reach, visits and key events from DevRel links, pipeline and cost per outcome. Every number on it can be traced to DevRel work; company-wide totals are never counted. See [Attribution](#attribution).
 
 > **Status:** early. The data collector and the design system work today; the dashboards are in progress.
 
 Built with Next.js 16, TypeScript and Tailwind CSS 4.
 
 ## Attribution
-The dashboard only shows numbers that can be traced to a specific piece of DevRel work: a blog post, video, livestream, talk, social post or help given to another team. If a sign-up, install, visit or follow came from someone else in the company, it is not counted. Company follower counts, raw package downloads and site-wide traffic are left out for that reason.
+The dashboard only shows numbers that can be traced to a specific piece of DevRel work: a blog post, video, livestream, talk, social post or help given to another team. If a visit, click or follow came from someone else in the company, it is not counted. Company follower counts, raw package downloads and site-wide traffic are left out for that reason.
 
 Every headline number carries one of four labels:
 
@@ -25,10 +25,10 @@ The Overview's **DevRel attributed activities** chart shows these visits over ti
 
 The tag survives only if the page it points to keeps the query string. Point links at pages on the site GA4 measures, and check that redirects keep the query string.
 
-A link alone does not cover everything. What else is needed:
-- **Installs**: package managers can't say who installed, and download counts can't say who caused them, so they are not used. The closest tracked number is a key event on the page a DevRel link points to, such as a click on the install command or a download button: mark it as a key event in GA4 and list it in `ga4.keyEvents`.
-- **Sign-ups**: GA4 sees the visit, but a sign-up often happens later, somewhere else. Counting them needs the product to store the first-touch campaign on each account.
-- **Offline moments** (talks, booths, things said on a stream): a short link and QR code per activity that redirect to the tagged URL, and DevRel options in "How did you hear about us?". Self-reported answers are labelled as such.
+Everything is measured from outside the product: no code changes, product data or engineering help are needed. What that means:
+- **Installs** can't be counted: package managers can't say who installed, and download counts can't say who caused them. The closest tracked number is a key event on the page a DevRel link points to, such as a click on the install command or a download button: mark it as a key event in GA4 and list it in `ga4.keyEvents`. The launch page is built on these.
+- **Sign-ups and product use** are not shown. They would need data from inside the product.
+- **Offline moments** (talks, booths, things said on a stream): `npm run utm -- --qr` makes a QR code of the full tagged link for the slide, so no redirect or short-link service is needed.
 - **Follows**: no platform reports who caused a follow, so only accounts DevRel runs count, plus follows a platform credits to a single DevRel post.
 - **Deals**: only sales can confirm DevRel's part, so deals come from a sales flag and are labelled Influenced.
 
@@ -113,7 +113,7 @@ Pages read everything through one interface, `DataStore` in `src/lib/data/types.
 | `local` | The real numbers `npm run collect` has saved in `data/snapshots/`, on this machine only. No database needed |
 | `supabase` | Your own data in your own Supabase project. Not available yet |
 
-The sample data covers seven months around the launch date in your config (four before, three after): a blog post every two weeks with the short, livestream and social posts made from it, conference talks with costs and leads, installs that ramp up after launch, site traffic and key events, followers, deals, cross-team work, declined requests, targets and report notes. It uses your config's tags and key event names.
+The sample data covers seven months around the launch date in your config (four before, three after): a blog post every two weeks with the short, livestream and social posts made from it, conference talks with costs and leads, site traffic from DevRel links by activity, key events that jump after launch, followers, deals, cross-team work, declined requests, targets and report notes. It uses your config's tags and key event names.
 
 It is generated from a fixed seed, so it is identical on every run and on every machine. Nothing in it is real. The dashboards treat the last day of the sample data as "today".
 
@@ -218,7 +218,7 @@ With `--qr`, the QR code is written as an SVG file to `data/qr/<campaign>-<chann
 |---|---|---|
 | Web | GA4 | Service account. Only sessions with a DevRel campaign are asked for. Setup steps are in `src/lib/sources/ga4.ts` |
 | Social | Metricool | API token, user ID and brand ID (Advanced plan or above). Its account totals are company-wide, so the dashboard does not show them; per-post numbers for DevRel's own posts are next |
-| Business | CRM, product usage, product sign-ups | Placeholders until access is granted. They must report DevRel-attributed numbers only: deals sales flagged, and accounts whose first touch was a DevRel campaign |
+| Business | CRM | A placeholder until access is granted. Until then, deals sales flagged are logged by hand. Only DevRel-attributed deals count |
 | Manual | Conferences, content multiplier, sales-flagged deals, cross-team work, declined requests | CSV logs |
 
 Each source reports one of these statuses: `ok`, `not_configured` (lists what's missing), `placeholder` (no data feed yet), or `error`. `npm run status` prints them, and the Data sources page in the app shows the same states with setup notes for each source.

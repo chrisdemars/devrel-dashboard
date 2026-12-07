@@ -2,7 +2,7 @@ import { describe, expect, test } from 'vitest';
 import { getSourcesPage } from '@/lib/dashboards/sources';
 import { allSources, checkSource, checkSources, readLatestSnapshot, STATUS, type Snapshot, type Source } from '@/lib/sources';
 
-const base = { id: 'test', name: 'Test source', category: 'cli' as const };
+const base = { id: 'test', name: 'Test source', category: 'web' as const };
 const collect = async () => ({});
 
 describe('checkSource', () => {

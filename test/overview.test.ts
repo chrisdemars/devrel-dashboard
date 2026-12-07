@@ -15,7 +15,7 @@ const kpi = async (query: string, id: string) => (await overview(query)).kpis.fi
 describe('getOverview', () => {
   it('gives five headline numbers, each with a trend and a "so what" line', async () => {
     const { kpis } = await overview('');
-    expect(kpis.map((item) => item.id)).toEqual(['installs', 'activations', 'key_events', 'influenced_pipeline_usd', 'reach']);
+    expect(kpis.map((item) => item.id)).toEqual(['sessions', 'engaged_sessions', 'key_events', 'influenced_pipeline_usd', 'reach']);
     for (const item of kpis) {
       expect(item.value).not.toBe('');
       expect(item.note.length).toBeGreaterThan(10);
@@ -31,21 +31,24 @@ describe('getOverview', () => {
   });
 
   it('says a number is new when the baseline has none of it', async () => {
-    const installs = await kpi('', 'installs');
-    expect(installs.delta).toBeUndefined();
-    expect(installs.detail).toBe('New since the baseline.');
+    // Tagged links that only started going out at the launch.
+    const late = createSampleStore({ ...data, metricPoints: data.metricPoints.filter((point) => point.date >= data.launchDate) });
+    const { kpis } = await getOverview(late, parseFilters(new URLSearchParams(''), context), context, launch);
+    const visits = kpis.find((item) => item.id === 'sessions')!;
+    expect(visits.delta).toBeUndefined();
+    expect(visits.detail).toBe('New since the baseline.');
   });
 
   it('compares with the previous period of the same length without "per day"', async () => {
-    expect((await kpi('range=month&compare=previous', 'installs')).deltaLabel).toBe('vs previous period');
+    expect((await kpi('range=month&compare=previous', 'sessions')).deltaLabel).toBe('vs previous period');
   });
 
   it('shows progress for numbers with a target and says so for those without', async () => {
-    const installs = await kpi('compare=target', 'installs');
-    expect(installs.delta).toBeUndefined();
-    expect(installs.progress).toBeGreaterThan(0);
-    expect(installs.detail).toMatch(/^\d{4}-Q\d: .+ of .+ \(\d+%\), (on track|behind pace|target met)$/);
-    expect((await kpi('compare=target', 'activations')).detail).toMatch(/^No target set for/);
+    const visits = await kpi('compare=target', 'sessions');
+    expect(visits.delta).toBeUndefined();
+    expect(visits.progress).toBeGreaterThan(0);
+    expect(visits.detail).toMatch(/^\d{4}-Q\d: .+ of .+ \(\d+%\), (on track|behind pace|target met)$/);
+    expect((await kpi('compare=target', 'engaged_sessions')).detail).toMatch(/^No target set for/);
     expect((await kpi('compare=target', 'reach')).detail).toBe('Targets are not set for this number.');
   });
 
@@ -53,7 +56,7 @@ describe('getOverview', () => {
     const [all, blog] = [await overview(''), await overview('tags=blog')];
     const value = (result: typeof all, id: string) => result.kpis.find((item) => item.id === id)!.value;
     expect(value(blog, 'reach')).not.toBe(value(all, 'reach'));
-    expect(value(blog, 'installs')).toBe(value(all, 'installs'));
+    expect(value(blog, 'sessions')).toBe(value(all, 'sessions'));
     expect(all.kpis.filter((item) => item.tagged).map((item) => item.id)).toEqual(['reach']);
   });
 
@@ -65,7 +68,7 @@ describe('getOverview', () => {
   it('handles filters that match nothing', async () => {
     const empty = await overview('range=custom&from=2020-01-01&to=2020-01-31&tags=no-such-tag');
     expect(empty.kpis.find((item) => item.id === 'reach')).toMatchObject({ value: '0', note: 'No activities match these filters.' });
-    expect(empty.kpis.find((item) => item.id === 'installs')).toMatchObject({ value: '0', note: 'No installs in this period.' });
+    expect(empty.kpis.find((item) => item.id === 'sessions')).toMatchObject({ value: '0', note: 'No visits from DevRel links in this period.' });
     expect(empty.kpis.find((item) => item.id === 'influenced_pipeline_usd')?.value).toBe('$0');
   });
 
