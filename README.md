@@ -114,7 +114,7 @@ It builds the app, starts it on a free port and uses your installed Google Chrom
 The collected files stay out of git and out of the build. On Netlify the dashboard reads them from Netlify Blobs instead, so new numbers show on the next page load with no new deploy:
 
 1. Deploy: set `NETLIFY_SITE_ID` in `.env`, log in once with `npx netlify-cli login`, then run `npm run deploy:netlify`. It builds the last commit from a clean copy, so `.env` and `data/` never leave your machine. Deploy again only when the code changes.
-2. In the site's environment variables on Netlify, set `DATA_MODE=netlify`, then deploy once more.
+2. In the site's environment variables on Netlify, set `DATA_MODE=netlify`, then deploy once more. Pages read the store with plain HTTP requests: the `@netlify/blobs` client hangs inside a Next.js page render on Netlify.
 3. After each collection, run `npm run upload:data`. It checks `data/installs.json` and `data/activations.json` and uploads them to the site's `devrel-data` store. It needs `NETLIFY_SITE_ID` and a personal access token in `NETLIFY_AUTH_TOKEN`. In a scheduled CI job, keep both as repository secrets and run it as the last step.
 
 Netlify sites are public unless you change the project's visibility (Project configuration > General > Visitor access).
