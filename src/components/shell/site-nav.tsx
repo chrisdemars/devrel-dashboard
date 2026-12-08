@@ -35,14 +35,13 @@ export function SiteNav() {
           )}
         </div>
         <div className="flex items-center gap-3">
-          {config.installs && (
-            <NavLinks
-              links={[
-                { href: '/', label: 'Activations' },
-                { href: '/installs', label: 'Installs' },
-              ]}
-            />
-          )}
+          <NavLinks
+            links={[
+              { href: '/', label: 'Activations' },
+              ...(config.installs ? [{ href: '/installs', label: 'Installs' }] : []),
+              { href: '/report', label: 'Report' },
+            ]}
+          />
           <ThemeToggle />
         </div>
       </div>

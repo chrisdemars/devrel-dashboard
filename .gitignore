@@ -10,6 +10,9 @@ secrets/
 # Collected metrics and manual logs (may contain lead and deal details)
 /data/
 
+# Generated leadership reports (PDF and slide images)
+/reports/
+
 # OS and local tool files
 .DS_Store
 CLAUDE.local.md
