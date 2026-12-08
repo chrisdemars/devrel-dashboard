@@ -18,10 +18,13 @@
     "test:watch": "vitest",
     "collect": "node --env-file-if-exists=.env --import tsx scripts/collect.ts",
     "collect:installs": "node --env-file-if-exists=.env --import tsx scripts/collect-installs.ts",
-    "report": "node --env-file-if-exists=.env --import tsx scripts/report.ts"
+    "report": "node --env-file-if-exists=.env --import tsx scripts/report.ts",
+    "upload:data": "node --env-file-if-exists=.env --import tsx scripts/upload-data.ts",
+    "deploy:netlify": "sh scripts/deploy-netlify.sh"
   },
   "dependencies": {
     "@google-analytics/data": "^5.2.2",
+    "@netlify/blobs": "^11.1.12",
     "next": "^16.4.6",
     "react": "^19.3.0",
     "react-dom": "^19.3.0",
