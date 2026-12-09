@@ -13,6 +13,8 @@ import { normalizeLabel } from './links';
 import type { ActivationRow } from './types';
 
 export const ACTIVATIONS_FILE = path.join('data', 'activations.json');
+/** DevRel visits, when they are collected apart from sign-ups. Same format: source and medium are the tool's labels. */
+export const VISITS_FILE = path.join('data', 'visits.json');
 
 const fileSchema = z.object({
   updated: z.string().optional(),
@@ -41,23 +43,23 @@ export function mergeRows(rows: { date: string; source?: string | null; medium?:
 }
 
 /** Validates the file's contents. Throws with the reason when they are not valid. */
-export function parseActivationsFile(text: string): { rows: ActivationRow[]; updated?: string } {
+export function parseActivationsFile(text: string, file = ACTIVATIONS_FILE): { rows: ActivationRow[]; updated?: string } {
   const result = fileSchema.safeParse(JSON.parse(text));
   if (!result.success) {
     const problems = result.error.issues.map((issue) => `${issue.path.join('.') || 'file'}: ${issue.message}`);
-    throw new Error(`${ACTIVATIONS_FILE} is not valid:\n  - ${problems.join('\n  - ')}`);
+    throw new Error(`${file} is not valid:\n  - ${problems.join('\n  - ')}`);
   }
   return { rows: mergeRows(result.data.rows), updated: result.data.updated };
 }
 
-/** The collected activations, or null when nothing has been collected yet. */
-export async function readActivationsFile(cwd = process.cwd()): Promise<{ rows: ActivationRow[]; updated?: string } | null> {
+/** The collected activations (or visits, with VISITS_FILE), or null when nothing has been collected yet. */
+export async function readActivationsFile(cwd = process.cwd(), file = ACTIVATIONS_FILE): Promise<{ rows: ActivationRow[]; updated?: string } | null> {
   let text: string;
   try {
-    text = await readFile(path.join(cwd, ACTIVATIONS_FILE), 'utf8');
+    text = await readFile(path.join(cwd, file), 'utf8');
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null;
     throw error;
   }
-  return parseActivationsFile(text);
+  return parseActivationsFile(text, file);
 }

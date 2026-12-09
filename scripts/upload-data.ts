@@ -1,4 +1,4 @@
-// Uploads the collected files in data/ (installs.json, activations.json) to
+// Uploads the collected files in data/ (installs.json, activations.json, visits.json) to
 // the site's Netlify Blobs store, where DATA_MODE=netlify reads them. New
 // numbers then show on the next page load, with no new deploy.
 //
@@ -11,13 +11,14 @@
 // exist is skipped.
 
 import { readFile } from 'node:fs/promises';
-import { parseActivationsFile, ACTIVATIONS_FILE } from '../src/lib/activations/local';
+import { parseActivationsFile, ACTIVATIONS_FILE, VISITS_FILE } from '../src/lib/activations/local';
 import { blobKey, dataStore, DATA_STORE } from '../src/lib/data/blobs';
 import { INSTALLS_FILE, parseInstallsFile } from '../src/lib/installs/local';
 
 const FILES: { file: string; check: (text: string) => unknown }[] = [
   { file: INSTALLS_FILE, check: parseInstallsFile },
-  { file: ACTIVATIONS_FILE, check: parseActivationsFile },
+  { file: ACTIVATIONS_FILE, check: (text) => parseActivationsFile(text) },
+  { file: VISITS_FILE, check: (text) => parseActivationsFile(text, VISITS_FILE) },
 ];
 
 function fail(message: string): never {
