@@ -56,7 +56,8 @@ export function parseActivationsFile(text: string, file = ACTIVATIONS_FILE): { r
 export async function readActivationsFile(cwd = process.cwd(), file = ACTIVATIONS_FILE): Promise<{ rows: ActivationRow[]; updated?: string } | null> {
   let text: string;
   try {
-    text = await readFile(path.join(cwd, file), 'utf8');
+    // Scoped to data/ by name, so the build does not trace the whole project.
+    text = await readFile(path.join(cwd, 'data', path.basename(file)), 'utf8');
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null;
     throw error;
