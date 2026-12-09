@@ -14,7 +14,8 @@ export async function getActivations(): Promise<ActivationsResult> {
   if (mode === 'sample') return { status: 'ok', rows: sampleActivations(today()) };
   if (mode === 'local' || mode === 'netlify') {
     const file = mode === 'local' ? await readActivationsFile() : await readActivationsBlob();
-    return file && file.rows.length > 0 ? { status: 'ok', ...file } : { status: 'empty' };
+    if (!file) return { status: 'empty' };
+    return file.rows.length > 0 ? { status: 'ok', ...file } : { status: 'none', updated: file.updated };
   }
   return { status: 'unsupported', mode };
 }

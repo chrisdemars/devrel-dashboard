@@ -97,6 +97,8 @@ describe('DATA_MODE=netlify', () => {
 
   test('reads activations from the store', async () => {
     expect(await getActivations()).toEqual({ status: 'empty' });
+    blobs.set('activations.json', JSON.stringify({ updated: '2026-12-09T23:50:00Z', rows: [] }));
+    expect(await getActivations()).toEqual({ status: 'none', updated: '2026-12-09T23:50:00Z' });
     blobs.set('activations.json', JSON.stringify({ rows: [{ date: '2026-12-09', source: 'LinkedIn', medium: 'social', count: 3 }] }));
     expect((await getActivations()).status).toBe('ok');
   });

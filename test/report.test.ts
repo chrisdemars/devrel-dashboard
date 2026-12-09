@@ -144,6 +144,14 @@ describe('report numbers', () => {
     expect(installsContext(report.installs)).toBeNull();
   });
 
+  test('collected with nothing matched yet is a real zero, not "not connected"', () => {
+    const report = buildReport({ config, period: reportPeriod(LAUNCH, '2026-12-10'), activations: { status: 'none', updated: '2026-12-09T23:50:00Z' }, installs: null });
+    expect(report.activations.status).toBe('ok');
+    if (report.activations.status === 'ok') expect(report.activations.total).toBe(0);
+    expect(report.summary[0]).toBe('DevRel links brought 0 visits to example.com/cli so far.');
+    expect(report.summary.join(' ')).not.toMatch(/Not connected/);
+  });
+
   test('before launch nothing is counted', () => {
     const report = buildReport({ config, period: reportPeriod(LAUNCH, '2026-12-08'), activations: { status: 'ok', rows }, installs });
     expect(report.activations).toEqual({ status: 'missing', reason: 'This period has not started yet.' });
