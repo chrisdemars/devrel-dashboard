@@ -13,5 +13,7 @@ export type ActivationsResult =
   | { status: 'ok'; rows: ActivationRow[]; /** When the data was last collected, if known. */ updated?: string }
   /** Nothing collected yet. */
   | { status: 'empty' }
+  /** Collected, but no activations yet: the tracking works and nothing has matched. */
+  | { status: 'none'; updated?: string }
   /** The data mode has no activations source. */
   | { status: 'unsupported'; mode: string };

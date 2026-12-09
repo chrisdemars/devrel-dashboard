@@ -87,7 +87,8 @@ function activationsSection(result: ActivationsResult | null, period: ReportPeri
   if (result.status === 'unsupported') return { status: 'missing', reason: `The "${result.mode}" data mode has no activations.` };
   if (!period.started) return { status: 'missing', reason: 'This period has not started yet.' };
 
-  const { rows } = result;
+  // Collected with nothing matched yet is a real zero, not missing data.
+  const rows = result.status === 'none' ? [] : result.rows;
   const range = { from: period.from, to: period.to };
   const current = rowsIn(rows, range);
   const count = total(current);

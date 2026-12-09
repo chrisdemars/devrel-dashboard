@@ -47,9 +47,11 @@ export async function Activations({ config, searchParams }: ActivationsProps) {
         <ViewControls view={view} />
         <Card>
           <ChartEmpty>
-            {result.status === 'empty'
-              ? `No activations collected yet. Run "npm run collect" to fetch them from ${measure.tool} into ${ACTIVATIONS_FILE}.`
-              : `The "${result.mode}" data mode has no activations yet. Use DATA_MODE=local or DATA_MODE=sample.`}
+            {result.status === 'none'
+              ? `No ${measure.many} through DevRel links yet.${result.updated ? ` Last checked ${formatDay(result.updated.slice(0, 10))}.` : ''}`
+              : result.status === 'empty'
+                ? `No activations collected yet. Run "npm run collect" to fetch them from ${measure.tool} into ${ACTIVATIONS_FILE}.`
+                : `The "${result.mode}" data mode has no activations yet. Use DATA_MODE=local or DATA_MODE=sample.`}
           </ChartEmpty>
         </Card>
         <LinkStructure config={config} />
