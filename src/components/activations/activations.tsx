@@ -41,7 +41,7 @@ export async function Activations({ config, searchParams }: ActivationsProps) {
   const view = parseView(params);
   const measure = measureOf(config);
   const showVisits = Boolean(config.hubspot?.visits);
-  const [result, visits] = await Promise.all([getActivations(), showVisits ? getVisits() : null]);
+  const [result, visits] = await Promise.all([getActivations(config.exclude), showVisits ? getVisits(config.exclude) : null]);
   const lastDay = today();
   const signupRows = result.status === 'ok' ? result.rows : [];
 

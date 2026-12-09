@@ -6,6 +6,7 @@ const config: ActivationsConfig = {
   destination: 'https://example.com/',
   campaign: 'launch',
   marker: { key: 'team', value: 'dr' },
+  exclude: [],
 };
 
 type Expr = ReturnType<typeof devrelFilter>;

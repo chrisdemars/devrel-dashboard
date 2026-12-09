@@ -19,6 +19,7 @@ const config: ActivationsConfig = {
   destination: 'https://example.com/cli/',
   campaign: 'Launch',
   marker: { key: 'team', value: 'DR' },
+  exclude: [],
   hubspot: {
     properties: { date: 'signup_date', source: 'signup_source', medium: 'signup_medium', campaign: 'signup_campaign', team: 'signup_team' },
     visits: false,
