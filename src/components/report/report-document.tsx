@@ -71,6 +71,17 @@ export function ReportDocument({ report, prepared }: { report: ReportData & { sa
         </section>
       ) : null}
 
+      {report.visits?.status === 'ok' && (
+        <section aria-label="Visits" className="grid gap-3 sm:grid-cols-3 print:grid-cols-3">
+          <Figure label="Visits" value={formatNumber(report.visits.total)}>
+            Visits through DevRel links, counted by {measure.tool} traffic analytics
+          </Figure>
+          <Figure label="Visits that signed up" value={report.visits.rate === null ? '—' : formatPercent(report.visits.rate)}>
+            {activations.status === 'ok' ? formatNumber(activations.total) : 0} {measure.many} from {formatNumber(report.visits.total)} visits
+          </Figure>
+        </section>
+      )}
+
       <Section title="What this means">
         <ul className="flex list-disc flex-col gap-2 pl-5 text-base">
           {report.summary.map((line) => (
@@ -156,6 +167,12 @@ export function ReportDocument({ report, prepared }: { report: ReportData & { sa
             that came through a DevRel link, counted by {measure.tool}. Only links with DevRel&apos;s campaign and marker count; utm_source and utm_medium say where
             each link was posted.
           </li>
+          {report.visits && (
+            <li>
+              <span className="text-ink">Visits</span> are sessions that arrived through a DevRel link (utm_campaign), counted by{' '}
+              {measure.tool} traffic analytics. The share that signed up is the period&apos;s {measure.many} divided by its visits.
+            </li>
+          )}
           <li>
             Reports cover {PERIOD_DAYS} days.{' '}
             {period.number !== null

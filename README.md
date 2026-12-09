@@ -82,6 +82,12 @@ A contact counts when its team property equals the marker's value or its campaig
 1. In HubSpot, Settings > Integrations > Private apps, use or create an app with the `crm.objects.contacts.read` scope. Read only is enough.
 2. In `.env`, set `HUBSPOT_ACCESS_TOKEN` to the app's access token.
 
+#### Visits from HubSpot
+
+Add `visits: true` to `hubspot` to also count visits through DevRel links from HubSpot's traffic analytics: sessions whose `utm_campaign` is the DevRel campaign, by day. The dashboard shows them in their own section under sign-ups, with the share of visits that signed up, and the report adds both. `npm run collect` recounts the last 365 days into `data/visits.json` on each run.
+
+HubSpot does not return the links' exact `utm_source` and `utm_medium` for visits. It groups them by its own channel (social, email, other, and so on) and a label (for example "LinkedIn"), and the dashboard shows those. The private app needs the `business-intelligence` scope, and your HubSpot plan must include API access to traffic analytics.
+
 The file looks like this:
 
 ```json

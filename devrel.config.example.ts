@@ -37,6 +37,7 @@ export default defineConfig({
     // To count sign-ups recorded in HubSpot instead of visits, name the contact
     // properties your sign-up flow fills from the link (see the README):
     // hubspot: { properties: { date: 'signup_date', source: 'signup_source', medium: 'signup_medium', campaign: 'signup_campaign', team: 'signup_team' } },
+    // Add visits: true inside hubspot to also chart visits from HubSpot's traffic analytics.
   },
 
   // CLI installs by platform: one entry per install method in your setup

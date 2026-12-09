@@ -5,6 +5,8 @@
 //   npm run collect -- --days 90  GA4: the last 90 days
 //
 // HubSpot sign-ups are recounted in full on every run, so --days does not apply.
+// With activations.hubspot.visits, HubSpot visits for the last 365 days are
+// also recounted into data/visits.json.
 //
 // GA4 needs GA4_PROPERTY_ID and GOOGLE_APPLICATION_CREDENTIALS in .env (see
 // src/lib/activations/ga4.ts); HubSpot needs HUBSPOT_ACCESS_TOKEN (see
@@ -14,8 +16,9 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { collectGa4, replaceDays } from '../src/lib/activations/ga4';
 import { collectHubspot, hubspotSearch, redactToken } from '../src/lib/activations/hubspot';
+import { collectHubspotVisits, hubspotTraffic } from '../src/lib/activations/hubspot-visits';
 import type { ActivationsConfig } from '../src/lib/activations/links';
-import { ACTIVATIONS_FILE, readActivationsFile } from '../src/lib/activations/local';
+import { ACTIVATIONS_FILE, VISITS_FILE, readActivationsFile } from '../src/lib/activations/local';
 import type { ActivationRow } from '../src/lib/activations/types';
 import config from '../src/lib/config';
 import { addDays, today } from '../src/lib/dates';
@@ -37,8 +40,11 @@ function daysOption(): number | undefined {
   return days;
 }
 
-async function save(rows: ActivationRow[]) {
-  const file = path.join(process.cwd(), ACTIVATIONS_FILE);
+/** How far back HubSpot visits are recounted on each run. */
+const VISIT_DAYS = 365;
+
+async function save(rows: ActivationRow[], name = ACTIVATIONS_FILE) {
+  const file = path.join(process.cwd(), name);
   await mkdir(path.dirname(file), { recursive: true });
   await writeFile(file, `${JSON.stringify({ updated: new Date().toISOString(), rows }, null, 2)}\n`);
 }
@@ -54,6 +60,15 @@ async function fromHubspot(activations: ActivationsConfig) {
   const signups = rows.reduce((sum, row) => sum + row.count, 0);
   const skipped = undated > 0 ? ` ${undated} without a sign-up date were skipped.` : '';
   console.log(`collect: ${signups} DevRel sign-ups from HubSpot (${total} contacts matched).${skipped} Saved to ${ACTIVATIONS_FILE}.`);
+
+  if (activations.hubspot?.visits) {
+    const to = today();
+    const from = addDays(to, -(VISIT_DAYS - 1));
+    const visits = await collectHubspotVisits(hubspotTraffic(token), activations.campaign, from, to);
+    await save(visits, VISITS_FILE);
+    const count = visits.reduce((sum, row) => sum + row.count, 0);
+    console.log(`collect: ${count} DevRel visits from HubSpot from ${from} to ${to}. Saved to ${VISITS_FILE}.`);
+  }
 }
 
 async function fromGa4(activations: ActivationsConfig) {

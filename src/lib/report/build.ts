@@ -4,7 +4,7 @@
 // DevRel attribution activations are the headline. CLI installs are context
 // only: they are all installs, never attributed to DevRel.
 
-import { measureWords, type MeasureWords } from '../activations/measure';
+import { measureWords, signupRate, type MeasureWords } from '../activations/measure';
 import type { ActivationsResult } from '../activations/types';
 import { breakdown, buckets, pairs, rowsIn, seriesFor, total, type Bucket, type Share } from '../activations/view';
 import type { DevrelConfig } from '../config/schema';
@@ -50,6 +50,11 @@ export type InstallsSection =
   | { status: 'missing'; reason: string }
   | { status: 'ok'; total: number; platforms: InstallPlatform[]; counted: number };
 
+/** DevRel visits for the period, next to sign-ups, and the share of them that signed up. */
+export type VisitsSection =
+  | { status: 'missing'; reason: string }
+  | { status: 'ok'; total: number; previous: number | null; change?: Delta; rate: number | null };
+
 export interface ReportData {
   org: string;
   period: ReportPeriod;
@@ -58,6 +63,8 @@ export interface ReportData {
   /** What one activation is (a visit or a sign-up) and the tool that counts it. */
   measure: MeasureWords;
   activations: ActivationsSection;
+  /** Null when visits are not collected apart from sign-ups. */
+  visits: VisitsSection | null;
   installs: InstallsSection;
   /** The "so what" about DevRel, in plain sentences, for the summary page and the headline slide. */
   summary: string[];
@@ -72,6 +79,8 @@ export interface ReportInput {
   activations: ActivationsResult | null;
   /** Null when the config has no installs section. */
   installs: InstallsResult | null;
+  /** Visits collected apart from sign-ups; null or left out when not collected. */
+  visits?: ActivationsResult | null;
 }
 
 /** "example.com/cli" from "https://example.com/cli". */
@@ -152,6 +161,7 @@ export function summarize(
   period: ReportPeriod,
   destination?: string,
   measure: MeasureWords = measureWords(undefined),
+  visits: VisitsSection | null = null,
 ): string[] {
   const lines: string[] = [];
   const where = destination ? ` ${measure.preposition} ${destination}` : '';
@@ -163,6 +173,13 @@ export function summarize(
       ? `, ${activations.change.text} on the 30 days ${period.number === 1 ? 'before launch' : 'before'}`
       : '';
     lines.push(`DevRel links brought ${formatNumber(activations.total)} ${measure.many}${where}${period.complete ? '' : ' so far'}${change}.`);
+    if (visits?.status === 'ok') {
+      lines.push(
+        visits.rate === null
+          ? `No visits came through DevRel links${period.complete ? '' : ' yet'}.`
+          : `${formatNumber(visits.total)} visits came through DevRel links; ${formatPercent(visits.rate)} of them signed up.`,
+      );
+    }
     const top = activations.sources[0];
     if (top) lines.push(`${top.label} drove the most: ${formatNumber(top.value)} ${measure.many}, ${formatPercent(top.share)} of the total.`);
     if (activations.launchWeek && activations.total > 0) {
@@ -182,10 +199,20 @@ export function installsContext(installs: InstallsSection): string | null {
   return `For context, the CLI was downloaded ${formatNumber(installs.total)} times on the platforms with public numbers. ${NOT_ATTRIBUTED}.`;
 }
 
-export function buildReport({ config, period, activations, installs }: ReportInput): ReportData {
+/** Visits for the period, from the same period maths as activations. */
+function visitsSection(result: ActivationsResult | null | undefined, signups: ActivationsSection, period: ReportPeriod, measure: MeasureWords): VisitsSection | null {
+  if (!result) return null;
+  const section = activationsSection(result, period, measure);
+  if (section.status !== 'ok') return { status: 'missing', reason: section.reason.replace('no activations', 'no visits') };
+  const signedUp = signups.status === 'ok' ? signups.total : 0;
+  return { status: 'ok', total: section.total, previous: section.previous, change: section.change, rate: signupRate(signedUp, section.total) };
+}
+
+export function buildReport({ config, period, activations, installs, visits }: ReportInput): ReportData {
   const destination = config.activations ? shortUrl(config.activations.destination) : undefined;
   const measure = measureWords(config.activations);
   const activationsData = activationsSection(activations, period, measure);
+  const visitsData = visitsSection(visits, activationsData, period, measure);
   const installsData = installsSection(config, installs, period);
   return {
     org: config.org.name,
@@ -193,8 +220,9 @@ export function buildReport({ config, period, activations, installs }: ReportInp
     destination,
     measure,
     activations: activationsData,
+    visits: visitsData,
     installs: installsData,
-    summary: summarize(activationsData, period, destination, measure),
+    summary: summarize(activationsData, period, destination, measure, visitsData),
     context: installsContext(installsData),
   };
 }

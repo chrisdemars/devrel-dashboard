@@ -43,3 +43,8 @@ export function measureWords(config: ActivationsConfig | undefined): MeasureWord
   const { one, many, tool, preposition } = measureOf(config);
   return { one, many, tool, preposition };
 }
+
+/** The share of visits that signed up, or null when there were no visits. */
+export function signupRate(signups: number, visits: number): number | null {
+  return visits > 0 ? signups / visits : null;
+}

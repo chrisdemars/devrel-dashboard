@@ -106,6 +106,13 @@ export const configSchema = z.strictObject({
             campaign: text,
             team: text,
           }),
+          /**
+           * Also count visits through DevRel links from HubSpot's traffic
+           * analytics (sessions with utm_campaign = `campaign`), shown next to
+           * sign-ups with the share of visits that signed up. Needs the private
+           * app's business-intelligence scope.
+           */
+          visits: z.boolean().default(false),
         })
         .optional(),
     })

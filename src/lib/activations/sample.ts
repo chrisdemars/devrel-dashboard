@@ -61,3 +61,26 @@ export function sampleActivations(lastDay: string): ActivationRow[] {
 
   return rows;
 }
+
+/** How HubSpot would group each sample source's visits, by medium. */
+const SAMPLE_CHANNELS: Record<string, string> = {
+  social: 'social',
+  community: 'referrals',
+  video: 'social',
+  email: 'email',
+  blog: 'referrals',
+  referral: 'referrals',
+};
+
+/**
+ * Generated visits for the sample data mode: roughly 20 to 40 visits for each
+ * sample activation, so the share that signs up lands at a few percent.
+ */
+export function sampleVisits(lastDay: string): ActivationRow[] {
+  return sampleActivations(lastDay).map((row) => ({
+    date: row.date,
+    source: row.source,
+    medium: SAMPLE_CHANNELS[row.medium] ?? 'other',
+    count: Math.round(row.count * (20 + 20 * unit(`visits|${row.date}|${row.source}`))) + Math.round(4 * unit(`extra|${row.date}|${row.source}`)),
+  }));
+}
