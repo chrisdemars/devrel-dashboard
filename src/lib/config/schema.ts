@@ -89,6 +89,25 @@ export const configSchema = z.strictObject({
       campaign: text,
       /** An extra query parameter that marks a link as DevRel's, e.g. team=dr. */
       marker: z.strictObject({ key: text, value: text }),
+      /**
+       * Count sign-ups recorded in HubSpot instead of visits counted by Google
+       * Analytics. Your sign-up flow saves the DevRel link's utm values and
+       * marker on the new contact; these are the contact properties it uses
+       * (internal names). A contact counts when its team property equals the
+       * marker's value or its campaign property equals `campaign`.
+       */
+      hubspot: z
+        .strictObject({
+          properties: z.strictObject({
+            /** The day the person signed up (a date or datetime property). */
+            date: text,
+            source: text,
+            medium: text,
+            campaign: text,
+            team: text,
+          }),
+        })
+        .optional(),
     })
     .optional(),
 

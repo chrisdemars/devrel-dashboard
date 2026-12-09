@@ -41,13 +41,13 @@ cp .env.example .env
 | `org.logo` | `{ src, alt }`, shown beside the app name | none |
 | `theme.preset` | The color preset. See [Theme](#theme) | `default` |
 | `theme.fonts` | Heading, body and mono font families, and the stylesheets that load them | system fonts |
-| `activations` | The DevRel link structure: `destination`, `campaign` and `marker`. See [Activations](#activations) | none (chart hidden) |
+| `activations` | The DevRel link structure: `destination`, `campaign` and `marker`, and `hubspot` to count sign-ups. See [Activations](#activations) | none (chart hidden) |
 | `installs` | The setup guide's install methods and where each one's numbers come from. See [Installs](#installs) | none (page hidden) |
 
 Keys and tokens never go in the config; they belong in `.env`, which is gitignored. `DATA_MODE=sample` (the default) shows a "Sample data" badge in the header.
 
 ## Activations
-The home page charts **DevRel attribution activations**: visits to one page through links DevRel shares. Every DevRel link points at the same page and carries the same campaign and marker; `utm_source` and `utm_medium` say where it was posted:
+The home page charts **DevRel attribution activations**: visits to one page through links DevRel shares, or sign-ups that came through them. Every DevRel link points at the same page and carries the same campaign and marker; `utm_source` and `utm_medium` say where it was posted:
 
 ```
 https://example.com/cli?utm_source=linkedin&utm_medium=social&utm_campaign=launch&team=dr
@@ -63,6 +63,24 @@ To connect GA4:
 2. In the Google Cloud console, enable the Google Analytics Data API, create a service account and save its JSON key in `secrets/` (gitignored).
 3. In GA4, Admin > Property access management, add the service account's email as a Viewer.
 4. In `.env`, set `GA4_PROPERTY_ID` (Admin > Property details) and `GOOGLE_APPLICATION_CREDENTIALS` (the key file's path). See `.env.example`.
+
+### Sign-ups from HubSpot
+
+If your sign-up flow saves the DevRel link's `utm_source`, `utm_medium`, `utm_campaign` and marker on the new HubSpot contact, the chart can count sign-ups instead of visits. Add `hubspot` to the `activations` section with the contact properties' internal names:
+
+```ts
+activations: {
+  destination: 'https://example.com/cli',
+  campaign: 'launch',
+  marker: { key: 'team', value: 'dr' },
+  hubspot: { properties: { date: 'signup_date', source: 'signup_source', medium: 'signup_medium', campaign: 'signup_campaign', team: 'signup_team' } },
+},
+```
+
+A contact counts when its team property equals the marker's value or its campaign property equals `campaign`, on the day in its date property. `npm run collect` then recounts every DevRel sign-up on each run (`--days` does not apply) and asks HubSpot for those five properties only: no names or emails.
+
+1. In HubSpot, Settings > Integrations > Private apps, use or create an app with the `crm.objects.contacts.read` scope. Read only is enough.
+2. In `.env`, set `HUBSPOT_ACCESS_TOKEN` to the app's access token.
 
 The file looks like this:
 

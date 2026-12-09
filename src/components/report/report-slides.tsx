@@ -49,12 +49,12 @@ function Big({ value, label, className }: { value: string; label: ReactNode; cla
   );
 }
 
-const ACTIVATIONS_SOURCE = 'Source: Google Analytics, visits through DevRel links (utm_campaign and marker)';
-
 /** The slide-ready images: one slide per headline or key chart. */
 export function ReportSlides({ report }: { report: ReportData & { sample: boolean } }) {
   const { activations, installs, period } = report;
   const sample = report.sample ? ' · Sample data, not real' : '';
+  const { measure } = report;
+  const ACTIVATIONS_SOURCE = `Source: ${measure.tool}, ${measure.many} through DevRel links (utm_campaign and marker)`;
 
   return (
     <div className="flex flex-col items-center gap-8">
@@ -65,7 +65,8 @@ export function ReportSlides({ report }: { report: ReportData & { sample: boolea
               value={formatNumber(activations.total)}
               label={
                 <>
-                  visits to {report.destination} through DevRel links · <ChangeLine activations={activations} launch={period.number === 1} />
+                  {measure.many} {measure.preposition} {report.destination} through DevRel links ·{' '}
+                  <ChangeLine activations={activations} launch={period.number === 1} many={measure.many} />
                 </>
               }
             />
@@ -86,7 +87,7 @@ export function ReportSlides({ report }: { report: ReportData & { sample: boolea
             <ActivationsChart activations={activations} height={340} />
           </Slide>
 
-          <Slide name="top-sources" title="Where the visits came from" report={report} source={`${ACTIVATIONS_SOURCE}${sample}`}>
+          <Slide name="top-sources" title={`Where the ${measure.many} came from`} report={report} source={`${ACTIVATIONS_SOURCE}${sample}`}>
             <div className="text-base">
               <BarList rows={activations.sources.slice(0, 6)} />
             </div>

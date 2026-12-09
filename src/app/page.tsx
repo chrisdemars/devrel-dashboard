@@ -1,10 +1,12 @@
 import { Suspense } from 'react';
 import { Activations, ActivationsFallback } from '@/components/activations/activations';
 import { Card, Eyebrow, Headline } from '@/components/ui';
+import { measureOf } from '@/lib/activations/measure';
 import config from '@/lib/config';
 
 export default function Home({ searchParams }: PageProps<'/'>) {
   const activations = config.activations;
+  const measure = measureOf(activations);
 
   return (
     <main className="flex flex-1 flex-col gap-8">
@@ -13,8 +15,8 @@ export default function Home({ searchParams }: PageProps<'/'>) {
         <Headline lead="DevRel Attribution" accent="Activations" />
         {activations && (
           <p className="max-w-2xl text-muted">
-            Each activation is a visit to <span className="text-ink">{activations.destination}</span> through a link DevRel
-            shared. utm_source and utm_medium show where each visit came from.
+            {measure.definition(activations.destination)} utm_source and utm_medium show where each {measure.one} came from.
+            Counted by {measure.tool}.
           </p>
         )}
       </header>

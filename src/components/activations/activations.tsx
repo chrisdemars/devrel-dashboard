@@ -8,6 +8,7 @@ import { cx } from '@/components/ui/cx';
 import { getActivations } from '@/lib/activations';
 import { linkTemplate, type ActivationsConfig } from '@/lib/activations/links';
 import { ACTIVATIONS_FILE } from '@/lib/activations/local';
+import { measureOf } from '@/lib/activations/measure';
 import {
   RANGE_LABELS,
   breakdown,
@@ -37,6 +38,7 @@ export async function Activations({ config, searchParams }: ActivationsProps) {
   const params = await searchParams;
   await connection();
   const view = parseView(params);
+  const measure = measureOf(config);
   const result = await getActivations();
 
   if (result.status !== 'ok') {
@@ -46,7 +48,7 @@ export async function Activations({ config, searchParams }: ActivationsProps) {
         <Card>
           <ChartEmpty>
             {result.status === 'empty'
-              ? `No activations collected yet. Run "npm run collect" to fetch them from GA4 into ${ACTIVATIONS_FILE}.`
+              ? `No activations collected yet. Run "npm run collect" to fetch them from ${measure.tool} into ${ACTIVATIONS_FILE}.`
               : `The "${result.mode}" data mode has no activations yet. Use DATA_MODE=local or DATA_MODE=sample.`}
           </ChartEmpty>
         </Card>
@@ -91,7 +93,7 @@ export async function Activations({ config, searchParams }: ActivationsProps) {
 
       <ChartCard
         title={`Activations per ${per}`}
-        caption={`${formatNumber(count)} visits through DevRel links, ${rangeText}.`}
+        caption={`${formatNumber(count)} ${measure.many} through DevRel links, ${rangeText}.`}
         legend={series}
         table={{
           columns: ['Period', ...series.map((s) => s.label)],

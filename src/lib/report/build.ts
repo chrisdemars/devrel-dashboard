@@ -4,6 +4,7 @@
 // DevRel attribution activations are the headline. CLI installs are context
 // only: they are all installs, never attributed to DevRel.
 
+import { measureWords, type MeasureWords } from '../activations/measure';
 import type { ActivationsResult } from '../activations/types';
 import { breakdown, buckets, pairs, rowsIn, seriesFor, total, type Bucket, type Share } from '../activations/view';
 import type { DevrelConfig } from '../config/schema';
@@ -54,6 +55,8 @@ export interface ReportData {
   period: ReportPeriod;
   /** Where DevRel links lead, e.g. example.com/cli. */
   destination?: string;
+  /** What one activation is (a visit or a sign-up) and the tool that counts it. */
+  measure: MeasureWords;
   activations: ActivationsSection;
   installs: InstallsSection;
   /** The "so what" about DevRel, in plain sentences, for the summary page and the headline slide. */
@@ -78,9 +81,9 @@ export function shortUrl(url: string): string {
   return `${parsed.host}${path}`;
 }
 
-function activationsSection(result: ActivationsResult | null, period: ReportPeriod): ActivationsSection {
+function activationsSection(result: ActivationsResult | null, period: ReportPeriod, measure: MeasureWords): ActivationsSection {
   if (!result) return { status: 'missing', reason: 'DevRel links are not set up in the config yet.' };
-  if (result.status === 'empty') return { status: 'missing', reason: 'Not connected yet: no activations have been collected from Google Analytics.' };
+  if (result.status === 'empty') return { status: 'missing', reason: `Not connected yet: no activations have been collected from ${measure.tool}.` };
   if (result.status === 'unsupported') return { status: 'missing', reason: `The "${result.mode}" data mode has no activations.` };
   if (!period.started) return { status: 'missing', reason: 'This period has not started yet.' };
 
@@ -143,9 +146,14 @@ function installsSection(config: DevrelConfig, result: InstallsResult | null, pe
 }
 
 /** The "so what" sentences: what DevRel achieved this period, in plain language. */
-export function summarize(activations: ActivationsSection, period: ReportPeriod, destination?: string): string[] {
+export function summarize(
+  activations: ActivationsSection,
+  period: ReportPeriod,
+  destination?: string,
+  measure: MeasureWords = measureWords(undefined),
+): string[] {
   const lines: string[] = [];
-  const where = destination ? ` to ${destination}` : '';
+  const where = destination ? ` ${measure.preposition} ${destination}` : '';
 
   if (activations.status === 'missing') {
     lines.push(`DevRel attribution activations: ${activations.reason}`);
@@ -153,9 +161,9 @@ export function summarize(activations: ActivationsSection, period: ReportPeriod,
     const change = activations.change
       ? `, ${activations.change.text} on the 30 days ${period.number === 1 ? 'before launch' : 'before'}`
       : '';
-    lines.push(`DevRel links brought ${formatNumber(activations.total)} visits${where}${period.complete ? '' : ' so far'}${change}.`);
+    lines.push(`DevRel links brought ${formatNumber(activations.total)} ${measure.many}${where}${period.complete ? '' : ' so far'}${change}.`);
     const top = activations.sources[0];
-    if (top) lines.push(`${top.label} drove the most: ${formatNumber(top.value)} visits, ${formatPercent(top.share)} of the total.`);
+    if (top) lines.push(`${top.label} drove the most: ${formatNumber(top.value)} ${measure.many}, ${formatPercent(top.share)} of the total.`);
     if (activations.launchWeek && activations.total > 0) {
       lines.push(`Launch week alone brought ${formatNumber(activations.launchWeek.total)}, ${formatPercent(activations.launchWeek.share)} of the period.`);
     }
@@ -175,15 +183,17 @@ export function installsContext(installs: InstallsSection): string | null {
 
 export function buildReport({ config, period, activations, installs }: ReportInput): ReportData {
   const destination = config.activations ? shortUrl(config.activations.destination) : undefined;
-  const activationsData = activationsSection(activations, period);
+  const measure = measureWords(config.activations);
+  const activationsData = activationsSection(activations, period, measure);
   const installsData = installsSection(config, installs, period);
   return {
     org: config.org.name,
     period,
     destination,
+    measure,
     activations: activationsData,
     installs: installsData,
-    summary: summarize(activationsData, period, destination),
+    summary: summarize(activationsData, period, destination, measure),
     context: installsContext(installsData),
   };
 }

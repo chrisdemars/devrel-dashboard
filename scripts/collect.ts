@@ -1,15 +1,22 @@
-// Collects DevRel activations from GA4 into data/activations.json.
+// Collects DevRel activations into data/activations.json: sign-ups from
+// HubSpot when activations.hubspot is set in the config, else visits from GA4.
 //
-//   npm run collect               the last 7 days, or the last 365 on the first run
-//   npm run collect -- --days 90  the last 90 days
+//   npm run collect               GA4: the last 7 days, or the last 365 on the first run
+//   npm run collect -- --days 90  GA4: the last 90 days
 //
-// Needs GA4_PROPERTY_ID and GOOGLE_APPLICATION_CREDENTIALS in .env (see
-// src/lib/activations/ga4.ts). Run it daily, by hand or on a schedule.
+// HubSpot sign-ups are recounted in full on every run, so --days does not apply.
+//
+// GA4 needs GA4_PROPERTY_ID and GOOGLE_APPLICATION_CREDENTIALS in .env (see
+// src/lib/activations/ga4.ts); HubSpot needs HUBSPOT_ACCESS_TOKEN (see
+// src/lib/activations/hubspot.ts). Run it daily, by hand or on a schedule.
 
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { collectGa4, replaceDays } from '../src/lib/activations/ga4';
+import { collectHubspot, hubspotSearch, redactToken } from '../src/lib/activations/hubspot';
+import type { ActivationsConfig } from '../src/lib/activations/links';
 import { ACTIVATIONS_FILE, readActivationsFile } from '../src/lib/activations/local';
+import type { ActivationRow } from '../src/lib/activations/types';
 import config from '../src/lib/config';
 import { addDays, today } from '../src/lib/dates';
 
@@ -30,10 +37,26 @@ function daysOption(): number | undefined {
   return days;
 }
 
-async function main() {
-  const activations = config.activations;
-  if (!activations) fail('add an "activations" section to config/devrel.config.ts first.');
+async function save(rows: ActivationRow[]) {
+  const file = path.join(process.cwd(), ACTIVATIONS_FILE);
+  await mkdir(path.dirname(file), { recursive: true });
+  await writeFile(file, `${JSON.stringify({ updated: new Date().toISOString(), rows }, null, 2)}\n`);
+}
 
+async function fromHubspot(activations: ActivationsConfig) {
+  const token = process.env.HUBSPOT_ACCESS_TOKEN?.trim();
+  if (!token) fail('set HUBSPOT_ACCESS_TOKEN in .env to your HubSpot private app token.');
+  if (daysOption() !== undefined) console.warn('collect: --days is ignored: HubSpot sign-ups are recounted in full.');
+
+  const { rows, undated, total } = await collectHubspot(hubspotSearch(token), activations);
+  await save(rows);
+
+  const signups = rows.reduce((sum, row) => sum + row.count, 0);
+  const skipped = undated > 0 ? ` ${undated} without a sign-up date were skipped.` : '';
+  console.log(`collect: ${signups} DevRel sign-ups from HubSpot (${total} contacts matched).${skipped} Saved to ${ACTIVATIONS_FILE}.`);
+}
+
+async function fromGa4(activations: ActivationsConfig) {
   const propertyId = process.env.GA4_PROPERTY_ID?.trim();
   if (!propertyId) fail('set GA4_PROPERTY_ID in .env (GA4 > Admin > Property details).');
   if (!process.env.GOOGLE_APPLICATION_CREDENTIALS?.trim()) {
@@ -47,17 +70,19 @@ async function main() {
 
   const { BetaAnalyticsDataClient } = await import('@google-analytics/data');
   const collected = await collectGa4(new BetaAnalyticsDataClient(), activations, propertyId, from, to);
-  const rows = replaceDays(stored?.rows ?? [], collected, from, to);
-
-  const file = path.join(process.cwd(), ACTIVATIONS_FILE);
-  await mkdir(path.dirname(file), { recursive: true });
-  await writeFile(file, `${JSON.stringify({ updated: new Date().toISOString(), rows }, null, 2)}\n`);
+  await save(replaceDays(stored?.rows ?? [], collected, from, to));
 
   const sessions = collected.reduce((sum, row) => sum + row.count, 0);
   console.log(`collect: ${sessions} DevRel sessions from ${from} to ${to}. Saved to ${ACTIVATIONS_FILE}.`);
 }
 
+async function main() {
+  const activations = config.activations;
+  if (!activations) fail('add an "activations" section to config/devrel.config.ts first.');
+  await (activations.hubspot ? fromHubspot(activations) : fromGa4(activations));
+}
+
 main().catch((error: unknown) => {
   const message = error instanceof Error ? error.message : String(error);
-  fail(`GA4 request failed: ${message}`);
+  fail(`request failed: ${redactToken(message)}`);
 });

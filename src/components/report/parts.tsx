@@ -34,7 +34,16 @@ export function Figure({ label, value, children, className }: { label: string; v
 }
 
 /** The change against the 30 days before, or why there is none. */
-export function ChangeLine({ activations, launch }: { activations: Extract<ActivationsSection, { status: 'ok' }>; launch: boolean }) {
+export function ChangeLine({
+  activations,
+  launch,
+  many,
+}: {
+  activations: Extract<ActivationsSection, { status: 'ok' }>;
+  launch: boolean;
+  /** "visits" or "sign-ups". */
+  many: string;
+}) {
   const before = launch ? 'the 30 days before launch' : 'the 30 days before';
   if (activations.change) {
     return (
@@ -44,7 +53,9 @@ export function ChangeLine({ activations, launch }: { activations: Extract<Activ
       </>
     );
   }
-  return activations.previous === null ? <>No data for {before}</> : <>No visits in {before} to compare with</>;
+  return activations.previous === null ? <>No data for {before}</> : <>
+      No {many} in {before} to compare with
+    </>;
 }
 
 /** Activations per day across the period. */
