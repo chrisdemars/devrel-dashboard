@@ -13,9 +13,9 @@ export async function getReport(requestedPeriod?: string | null): Promise<Report
   const day = today();
   const period = reportPeriod(config.installs?.launch, day, requestedPeriod);
   const [activations, installs, visits] = await Promise.all([
-    config.activations ? getActivations() : null,
+    config.activations ? getActivations(config.activations.exclude) : null,
     config.installs ? getInstalls(config.installs) : null,
-    config.activations?.hubspot?.visits ? getVisits() : null,
+    config.activations?.hubspot?.visits ? getVisits(config.activations.exclude) : null,
   ]);
   return { ...buildReport({ config, period, activations, installs, visits }), sample: dataMode() === 'sample' };
 }

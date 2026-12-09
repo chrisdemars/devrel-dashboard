@@ -29,6 +29,7 @@ const config: ActivationsConfig = {
   destination: 'https://example.com/',
   campaign: 'launch',
   marker: { key: 'team', value: 'dr' },
+  exclude: [],
 };
 
 const row = (date: string, source: string, medium: string, count: number): ActivationRow => ({ date, source, medium, count });

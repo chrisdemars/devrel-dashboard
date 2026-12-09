@@ -34,6 +34,8 @@ export default defineConfig({
     destination: 'https://example.com/cli',
     campaign: 'launch',
     marker: { key: 'team', value: 'dr' },
+    // Sources to leave out of the charts and report, e.g. your own test clicks:
+    // exclude: ['test'],
     // To count sign-ups recorded in HubSpot instead of visits, name the contact
     // properties your sign-up flow fills from the link (see the README):
     // hubspot: { properties: { date: 'signup_date', source: 'signup_source', medium: 'signup_medium', campaign: 'signup_campaign', team: 'signup_team' } },

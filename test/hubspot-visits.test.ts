@@ -126,3 +126,15 @@ describe('the share of visits that signed up', () => {
     expect(off.visits).toBeNull();
   });
 });
+
+describe('excluded sources', () => {
+  test('are left out without regard to case; nothing excluded keeps every row', async () => {
+    const { withoutSources } = await import('../src/lib/activations');
+    const rows = [
+      { date: '2026-12-09', source: 'linkedin', medium: 'social', count: 2 },
+      { date: '2026-12-09', source: 'test / test', medium: 'other', count: 1 },
+    ];
+    expect(withoutSources(rows, ['Test / Test'])).toEqual([rows[0]]);
+    expect(withoutSources(rows)).toBe(rows);
+  });
+});

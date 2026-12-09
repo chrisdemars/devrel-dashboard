@@ -64,6 +64,8 @@ To connect GA4:
 3. In GA4, Admin > Property access management, add the service account's email as a Viewer.
 4. In `.env`, set `GA4_PROPERTY_ID` (Admin > Property details) and `GOOGLE_APPLICATION_CREDENTIALS` (the key file's path). See `.env.example`.
 
+To leave out your own test clicks, list their sources in `exclude`, for example `exclude: ['test']` (for HubSpot visits, the label it shows, such as `test / test`). They stay in the collected files and are only left out of the charts and the report.
+
 ### Sign-ups from HubSpot
 
 If your sign-up flow saves the DevRel link's `utm_source`, `utm_medium`, `utm_campaign` and marker on the new HubSpot contact, the chart can count sign-ups instead of visits. Add `hubspot` to the `activations` section with the contact properties' internal names:

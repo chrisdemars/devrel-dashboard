@@ -90,6 +90,13 @@ export const configSchema = z.strictObject({
       /** An extra query parameter that marks a link as DevRel's, e.g. team=dr. */
       marker: z.strictObject({ key: text, value: text }),
       /**
+       * Sources to leave out of the charts and the report, such as your own
+       * test clicks: utm_source values, or for HubSpot visits the label it
+       * shows (e.g. "test / test"). Compared without regard to case. The
+       * collected files keep them; only what is shown changes.
+       */
+      exclude: z.array(text).default([]),
+      /**
        * Count sign-ups recorded in HubSpot instead of visits counted by Google
        * Analytics. Your sign-up flow saves the DevRel link's utm values and
        * marker on the new contact; these are the contact properties it uses
