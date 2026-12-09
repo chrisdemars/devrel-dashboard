@@ -20,8 +20,10 @@ function Section({ title, children, newPage }: { title: string; children: ReactN
  * The report as one document: an executive summary on the first page, then
  * the details. Printing it (or `npm run report`) gives the PDF.
  */
+const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+
 export function ReportDocument({ report, prepared }: { report: ReportData & { sample: boolean }; prepared: string }) {
-  const { activations, installs, period } = report;
+  const { activations, installs, period, measure } = report;
   const launch = period.number === 1;
   const baselines = installs.status === 'ok' && installs.platforms.some((p) => p.baseline !== undefined);
 
@@ -45,12 +47,12 @@ export function ReportDocument({ report, prepared }: { report: ReportData & { sa
       {activations.status === 'ok' ? (
         <section aria-label="Headline" className="grid gap-3 sm:grid-cols-3 print:grid-cols-3">
           <Figure label="Activations" value={formatNumber(activations.total)}>
-            <ChangeLine activations={activations} launch={launch} />
+            <ChangeLine activations={activations} launch={launch} many={measure.many} />
           </Figure>
           <Figure label="Top source" value={activations.sources[0]?.label ?? '—'}>
             {activations.sources[0]
-              ? `${formatNumber(activations.sources[0].value)} visits, ${formatPercent(activations.sources[0].share)} of the total`
-              : 'No visits in this period'}
+              ? `${formatNumber(activations.sources[0].value)} ${measure.many}, ${formatPercent(activations.sources[0].share)} of the total`
+              : `No ${measure.many} in this period`}
           </Figure>
           {activations.launchWeek ? (
             <Figure label="Launch week" value={formatNumber(activations.launchWeek.total)}>
@@ -63,7 +65,7 @@ export function ReportDocument({ report, prepared }: { report: ReportData & { sa
             </Figure>
           ) : (
             <Figure label="Top medium" value={activations.mediums[0]?.label ?? '—'}>
-              {activations.mediums[0] ? `${formatPercent(activations.mediums[0].share)} of the total` : 'No visits in this period'}
+              {activations.mediums[0] ? `${formatPercent(activations.mediums[0].share)} of the total` : `No ${measure.many} in this period`}
             </Figure>
           )}
         </section>
@@ -81,9 +83,13 @@ export function ReportDocument({ report, prepared }: { report: ReportData & { sa
       {activations.status === 'ok' ? (
         <Section title="Activations per day">
           <p className="text-sm text-muted">
-            Visits to {report.destination} through DevRel links, each day of the period.
+            {capitalize(measure.many)} {measure.preposition} {report.destination} through DevRel links, each day of the period.
           </p>
-          {activations.total > 0 ? <ActivationsChart activations={activations} height={220} /> : <Missing>No visits in this period.</Missing>}
+          {activations.total > 0 ? (
+            <ActivationsChart activations={activations} height={220} />
+          ) : (
+            <Missing>No {measure.many} in this period.</Missing>
+          )}
         </Section>
       ) : (
         <Missing>DevRel attribution activations: {activations.reason}</Missing>
@@ -91,7 +97,7 @@ export function ReportDocument({ report, prepared }: { report: ReportData & { sa
 
       {/* Details */}
       {activations.status === 'ok' && activations.total > 0 && (
-        <Section title="Where the visits came from" newPage>
+        <Section title={`Where the ${measure.many} came from`} newPage>
           <div className="grid gap-6 sm:grid-cols-2 print:grid-cols-2">
             <div className="flex flex-col gap-3 break-inside-avoid">
               <h3 className="font-semibold">By source</h3>
@@ -106,7 +112,7 @@ export function ReportDocument({ report, prepared }: { report: ReportData & { sa
             <h3 className="mb-2 font-semibold">Top DevRel activities</h3>
             <DataTable
               table={{
-                columns: ['Source', 'Medium', 'Visits', 'Share'],
+                columns: ['Source', 'Medium', capitalize(measure.many), 'Share'],
                 textColumns: 2,
                 rows: activations.pairs.slice(0, MAX_PAIRS).map((row) => [row.source, row.medium, formatNumber(row.value), formatPercent(row.share)]),
               }}
@@ -146,8 +152,8 @@ export function ReportDocument({ report, prepared }: { report: ReportData & { sa
       <Section title="How these numbers are measured">
         <ul className="flex list-disc flex-col gap-1.5 pl-5 text-sm text-muted">
           <li>
-            <span className="text-ink">Activations</span> are visits to {report.destination ?? 'the product page'} that arrived through a DevRel
-            link, counted by Google Analytics. Only links with DevRel&apos;s campaign and marker count; utm_source and utm_medium say where
+            <span className="text-ink">Activations</span> are {measure.many} {measure.preposition} {report.destination ?? 'the product page'}{' '}
+            that came through a DevRel link, counted by {measure.tool}. Only links with DevRel&apos;s campaign and marker count; utm_source and utm_medium say where
             each link was posted.
           </li>
           <li>
