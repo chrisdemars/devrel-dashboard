@@ -1,20 +1,22 @@
+import Link from 'next/link';
 import { APP_NAME } from '@/lib/app';
 import config from '@/lib/config';
 import { dataMode } from '@/lib/data/mode';
 import { NavLinks } from './nav-links';
 import { ThemeToggle } from './theme-toggle';
 
+/** The app name, linking back to the home page. */
 function Brand() {
   const { name, logo } = config.org;
   return (
-    <span className="flex shrink-0 items-center gap-2.5 font-semibold tracking-tight">
+    <Link href="/" className="flex shrink-0 items-center gap-2.5 rounded-md font-semibold tracking-tight hover:text-ink">
       {logo && (
         // A plain <img>: logos are usually SVGs of unknown size, which next/image cannot size or optimize.
         // eslint-disable-next-line @next/next/no-img-element
         <img src={logo.src} alt={logo.alt ?? name} className="h-6 w-auto" />
       )}
       {APP_NAME}
-    </span>
+    </Link>
   );
 }
 
