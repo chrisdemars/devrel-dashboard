@@ -3,10 +3,10 @@
 //
 //   npm run collect:installs
 //
-// Run it once a day, just before midnight UTC: Docker Hub and GitHub only give
-// a running total, so their daily numbers come from one snapshot a day, filed
-// under the UTC day it closes (a run up to 3 hours after midnight still closes
-// the day before). npm and PyPI give daily counts, and each run fetches them
+// Run it at least once a day, just before midnight UTC, or as often as every
+// hour: Docker Hub and GitHub only give a running total, so their daily
+// numbers come from the last snapshot of each UTC day (a run up to 3 hours
+// after midnight still closes the day before, if nothing else did). npm and PyPI give daily counts, and each run fetches them
 // again. No key is needed; GITHUB_TOKEN in .env is optional and only raises
 // GitHub's rate limit.
 

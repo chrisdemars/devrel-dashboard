@@ -29,9 +29,9 @@ export interface Collected {
 export const SNAPSHOT_GRACE_HOURS = 3;
 
 /**
- * The day a running-total snapshot taken at `now` closes. The workflow takes
- * it just before midnight UTC; a run that starts late, shortly after
- * midnight, still closes the day before.
+ * The day a running-total snapshot taken at `now` closes. The last run
+ * before midnight UTC closes each day; a run that starts late, shortly after
+ * midnight, still closes the day before if no snapshot did.
  */
 export function snapshotDay(now: Date): string {
   return today(new Date(now.getTime() - SNAPSHOT_GRACE_HOURS * 3_600_000));
@@ -99,11 +99,20 @@ function upsert<T extends { date: string; platform: string; package: string }>(s
  * the stored one for the same platform, package and day (platforms revise
  * recent days, and a later snapshot on the same day is the better one);
  * everything else is kept, so history older than a platform serves survives.
+ *
+ * A snapshot taken after its day ended (`updated` is the time of the run, see
+ * snapshotDay) only fills a missing day: when collecting several times a day,
+ * the last snapshot before midnight closes the day, and runs just after
+ * midnight leave it alone.
  */
 export function mergeCollected(stored: InstallsData | null, fresh: Collected, updated: string): InstallsData {
+  const storedSnapshots = stored?.snapshots ?? [];
+  const runDay = today(new Date(updated));
+  const has = new Set(storedSnapshots.map((row) => `${row.platform}|${row.package}|${row.date}`));
+  const snapshots = fresh.snapshots.filter((row) => row.date >= runDay || !has.has(`${row.platform}|${row.package}|${row.date}`));
   return {
     updated,
     daily: upsert(stored?.daily ?? [], fresh.daily),
-    snapshots: upsert(stored?.snapshots ?? [], fresh.snapshots),
+    snapshots: upsert(storedSnapshots, snapshots),
   };
 }
