@@ -10,7 +10,7 @@
 //
 // GA4 needs GA4_PROPERTY_ID and GOOGLE_APPLICATION_CREDENTIALS in .env (see
 // src/lib/activations/ga4.ts); HubSpot needs HUBSPOT_ACCESS_TOKEN (see
-// src/lib/activations/hubspot.ts). Run it daily, by hand or on a schedule.
+// src/lib/activations/hubspot.ts). Run it daily or hourly, by hand or on a schedule.
 
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';

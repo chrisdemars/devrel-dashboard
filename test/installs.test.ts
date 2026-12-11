@@ -170,6 +170,12 @@ describe('collecting', () => {
     ]);
     expect(merged.snapshots.map((r) => r.total)).toEqual([12]);
   });
+  test('a snapshot taken after midnight only fills a day that has none', () => {
+    const late = { daily: [], snapshots: [{ date: '2026-12-08', platform: 'docker', package: 'acme/cli', total: 15 }] };
+    const closed: InstallsData = { daily: [], snapshots: [{ date: '2026-12-08', platform: 'docker', package: 'acme/cli', total: 12 }] };
+    expect(mergeCollected(closed, late, '2026-12-09T00:40:00Z').snapshots.map((r) => r.total)).toEqual([12]);
+    expect(mergeCollected({ daily: [], snapshots: [] }, late, '2026-12-09T00:40:00Z').snapshots.map((r) => r.total)).toEqual([15]);
+  });
 });
 
 describe('the installs file', () => {
