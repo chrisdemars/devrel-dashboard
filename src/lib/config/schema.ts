@@ -120,6 +120,20 @@ export const configSchema = z.strictObject({
            * app's business-intelligence scope.
            */
           visits: z.boolean().default(false),
+          /**
+           * Leave out sign-ups whose email address is at these domains, such
+           * as your own company's (e.g. ["example.com"]), so colleagues trying
+           * the product are not counted. HubSpot does the filtering: emails are
+           * never fetched. At most 5 domains (HubSpot's limit on filters).
+           */
+          excludeEmailDomains: z
+            .array(
+              text.transform((domain) => domain.trim().toLowerCase().replace(/^@/, '')).pipe(
+                z.string().regex(/^[a-z0-9-]+(\.[a-z0-9-]+)+$/, 'Use a domain such as example.com'),
+              ),
+            )
+            .max(5)
+            .default([]),
         })
         .optional(),
     })
