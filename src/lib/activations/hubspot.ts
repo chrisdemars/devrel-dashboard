@@ -3,7 +3,8 @@
 // contact; a contact counts when its team property equals the marker's value
 // (e.g. dr) or its campaign property equals the DevRel campaign. Only those
 // contacts are requested, and only the five configured properties: no names,
-// emails or other personal data.
+// emails or other personal data. Sign-ups at excluded email domains (your own
+// company's) are left out by HubSpot's search, so emails never leave HubSpot.
 //
 // Setup:
 //   1. In HubSpot, Settings > Integrations > Private apps: use or create an app
@@ -24,7 +25,7 @@ const SEARCH_LIMIT = 10_000;
 type Properties = NonNullable<ActivationsConfig['hubspot']>['properties'];
 
 export interface HubspotSearchRequest {
-  filterGroups: { filters: { propertyName: string; operator: string; values: string[] }[] }[];
+  filterGroups: { filters: { propertyName: string; operator: string; value?: string; values?: string[] }[] }[];
   properties: string[];
   sorts: { propertyName: string; direction: 'ASCENDING' }[];
   limit: number;
@@ -44,11 +45,22 @@ function propertiesOf(config: ActivationsConfig): Properties {
   return config.hubspot.properties;
 }
 
-/** The search for DevRel sign-ups: team = the marker's value, or campaign = the DevRel campaign. */
+/**
+ * The search for DevRel sign-ups: team = the marker's value, or campaign = the
+ * DevRel campaign, and in both cases an email at none of the excluded domains.
+ */
 export function hubspotRequest(config: ActivationsConfig, after?: string): HubspotSearchRequest {
   const p = propertiesOf(config);
+  // HubSpot matches *@domain against the whole email address.
+  const notStaff = (config.hubspot?.excludeEmailDomains ?? []).map((domain) => ({
+    propertyName: 'email',
+    operator: 'NOT_CONTAINS_TOKEN',
+    value: `*@${domain}`,
+  }));
   // IN matches string properties without regard to case; HubSpot wants the values lowercase.
-  const equals = (propertyName: string, value: string) => ({ filters: [{ propertyName, operator: 'IN', values: [value.trim().toLowerCase()] }] });
+  const equals = (propertyName: string, value: string) => ({
+    filters: [{ propertyName, operator: 'IN', values: [value.trim().toLowerCase()] }, ...notStaff],
+  });
   return {
     filterGroups: [equals(p.team, config.marker.value), equals(p.campaign, config.campaign)],
     properties: [p.date, p.source, p.medium, p.campaign, p.team],

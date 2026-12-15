@@ -23,6 +23,7 @@ const config: ActivationsConfig = {
   hubspot: {
     properties: { date: 'signup_date', source: 'signup_source', medium: 'signup_medium', campaign: 'signup_campaign', team: 'signup_team' },
     visits: false,
+    excludeEmailDomains: [],
   },
 };
 
@@ -45,6 +46,35 @@ describe('the HubSpot search', () => {
 
   test('asks only for the five configured properties: no names or emails', () => {
     expect(hubspotRequest(config).properties).toHaveLength(5);
+  });
+
+  test('leaves out excluded email domains in HubSpot, without asking for emails', () => {
+    const request = hubspotRequest({ ...config, hubspot: { ...config.hubspot!, excludeEmailDomains: ['example.com', 'example.org'] } });
+    const notStaff = [
+      { propertyName: 'email', operator: 'NOT_CONTAINS_TOKEN', value: '*@example.com' },
+      { propertyName: 'email', operator: 'NOT_CONTAINS_TOKEN', value: '*@example.org' },
+    ];
+    expect(request.filterGroups).toEqual([
+      { filters: [{ propertyName: 'signup_team', operator: 'IN', values: ['dr'] }, ...notStaff] },
+      { filters: [{ propertyName: 'signup_campaign', operator: 'IN', values: ['launch'] }, ...notStaff] },
+    ]);
+    expect(request.properties).not.toContain('email');
+  });
+
+  test('excluded email domains are tidied, checked and capped at five', () => {
+    const parse = (excludeEmailDomains: string[]) =>
+      parseConfig({
+        org: { name: 'Acme' },
+        activations: {
+          destination: 'https://example.com/cli/',
+          campaign: 'launch',
+          marker: { key: 'team', value: 'dr' },
+          hubspot: { properties: { date: 'd', source: 's', medium: 'm', campaign: 'c', team: 't' }, excludeEmailDomains },
+        },
+      }).activations?.hubspot?.excludeEmailDomains;
+    expect(parse([' @Example.COM '])).toEqual(['example.com']);
+    expect(() => parse(['not a domain'])).toThrow(/example.com/);
+    expect(() => parse(['a.com', 'b.com', 'c.com', 'd.com', 'e.com', 'f.com'])).toThrow();
   });
 
   test('passes the page cursor on', () => {

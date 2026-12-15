@@ -84,6 +84,8 @@ A contact counts when its team property equals the marker's value or its campaig
 1. In HubSpot, Settings > Integrations > Private apps, use or create an app with the `crm.objects.contacts.read` scope. Read only is enough.
 2. In `.env`, set `HUBSPOT_ACCESS_TOKEN` to the app's access token.
 
+To leave out colleagues trying the product, add `excludeEmailDomains: ['example.com']` to `hubspot` with your company's email domains (up to 5). HubSpot's search leaves those contacts out, so emails are still never fetched.
+
 #### Visits from HubSpot
 
 Add `visits: true` to `hubspot` to also count visits through DevRel links from HubSpot's traffic analytics: sessions whose `utm_campaign` is the DevRel campaign, by day. The dashboard shows them in their own section under sign-ups, with the share of visits that signed up, and the report adds both. `npm run collect` recounts the last 365 days into `data/visits.json` on each run.
